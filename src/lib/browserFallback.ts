@@ -725,8 +725,20 @@ export async function browserFallbackInvoke<T>(
       save(s);
       return { ok: true } as T;
     }
-    case "export_all_data":
-      return { exported_at: new Date().toISOString(), version: 4, ...s.tables } as T;
+    case "export_all_data": {
+      const { voice_notes: notes = [], ...tables } = s.tables;
+      return {
+        exported_at: new Date().toISOString(),
+        version: 4,
+        ...tables,
+        // Memo audio stays in the store; only metadata ships in the export.
+        voice_notes: notes.map((note) => {
+          const meta = { ...note };
+          delete meta.audio;
+          return meta;
+        }),
+      } as T;
+    }
     case "list_backups":
       return [] as T;
     case "backup_status":

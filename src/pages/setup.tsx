@@ -340,7 +340,7 @@ export function SettingsPage({ initialSection }: { initialSection?: string }) {
               </SettingRow>
               <SettingRow
                 title="Export workspace"
-                hint="Download a readable JSON copy of all themes, goals, tasks, time, money and routines"
+                hint="Download a readable JSON copy of all themes, goals, tasks, time, money and routines. Voice memo audio is not included: memos live in the app database and your backups."
               >
                 <Button variant="secondary" onClick={exportJson}>
                   <Icon name="download" size={15} /> Export JSON

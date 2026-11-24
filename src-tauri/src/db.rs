@@ -787,6 +787,19 @@ pub fn save_weekly_report(
     Ok(json!({ "ok": true }))
 }
 
+/// Voice memo metadata for the JSON export: base64 audio stays in the database and backups,
+/// where it cannot balloon a readable export into hundreds of megabytes.
+fn without_audio(rows: Vec<Value>) -> Vec<Value> {
+    rows.into_iter()
+        .map(|mut row| {
+            if let Some(obj) = row.as_object_mut() {
+                obj.remove("audio");
+            }
+            row
+        })
+        .collect()
+}
+
 #[tauri::command]
 pub fn export_all_data(state: State<DbPath>) -> Result<Value, String> {
     let c = open(&state.0)?;
@@ -801,7 +814,7 @@ pub fn export_all_data(state: State<DbPath>) -> Result<Value, String> {
         "weekly_reports": query_table(&c, "weekly_reports")?,
         "routines": query_table(&c, "routines")?,
         "routine_logs": query_table(&c, "routine_logs")?,
-        "voice_notes": query_table(&c, "voice_notes")?,
+        "voice_notes": without_audio(query_table(&c, "voice_notes")?),
     }))
 }
 
@@ -970,6 +983,11 @@ mod tests {
         assert_eq!(rows.len(), 1);
         assert_eq!(rows[0]["date"], "2026-11-22");
         assert_eq!(rows[0]["duration_ms"], 4200);
+
+        // The JSON export keeps memo metadata only, never the base64 audio.
+        let exported = without_audio(rows);
+        assert!(exported[0].get("audio").is_none());
+        assert_eq!(exported[0]["duration_ms"], 4200);
         let _ = std::fs::remove_file(&p);
     }
 }
