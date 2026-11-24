@@ -112,11 +112,13 @@ function useWeeklyReview() {
 
     const check = async () => {
       const now = new Date();
-      // Weekly review fires on Sundays (getDay() === 0) at or after review_time.
-      if (now.getDay() !== 0) return;
+      // Review is due from Sunday's review_time onward, so a missed Sunday (app closed) is caught
+      // the next time the app is open that week. last_review_sent keeps it to one per week.
       const [h = 18, m = 0] = reviewTime.split(":").map(Number);
-      const timeReached = now.getHours() > h || (now.getHours() === h && now.getMinutes() >= m);
-      if (!timeReached) return;
+      const sundayReview = new Date(now);
+      sundayReview.setDate(now.getDate() - now.getDay());
+      sundayReview.setHours(h, m, 0, 0);
+      if (now < sundayReview) return;
 
       const snoozed = settings.snoozed_until ? new Date(settings.snoozed_until) > now : false;
       if (snoozed) return;

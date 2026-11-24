@@ -124,6 +124,14 @@ export interface DiscoverModelsResult {
  * Verifies the provider's API key / base URL and returns ONLY the live models
  * exposed by that endpoint. Never returns hardcoded models.
  */
+function discoveredResult(models: string[], started: number): DiscoverModelsResult {
+  return {
+    models,
+    latency_ms: Math.round(performance.now() - started),
+    verifiedAt: new Date().toISOString(),
+  };
+}
+
 export async function discoverProviderModels(
   provider: Pick<AiProviderConfig, "kind" | "catalogId" | "apiKey" | "baseUrl" | "name">,
 ): Promise<DiscoverModelsResult> {
@@ -145,7 +153,7 @@ export async function discoverProviderModels(
     const body = (await res.json()) as { data?: { id?: string }[] };
     const models = [...new Set((body.data ?? []).map((m) => String(m.id ?? "").trim()).filter(Boolean))];
     if (!models.length) throw new Error("Connected to Anthropic, but no models were returned.");
-    return { models, latency_ms: Math.round(performance.now() - started), verifiedAt: new Date().toISOString() };
+    return discoveredResult(models, started);
   }
 
   if (provider.kind === "google") {
@@ -174,7 +182,7 @@ export async function discoverProviderModels(
       ),
     ];
     if (!models.length) throw new Error("Connected to Google API, but no generative models were returned.");
-    return { models, latency_ms: Math.round(performance.now() - started), verifiedAt: new Date().toISOString() };
+    return discoveredResult(models, started);
   }
 
   // OpenAI & OpenAI-Compatible endpoints
@@ -205,7 +213,7 @@ export async function discoverProviderModels(
       if (!models.length) {
         throw new Error("Connected to Ollama, but no local models are installed yet (run `ollama pull <model>`).");
       }
-      return { models, latency_ms: Math.round(performance.now() - started), verifiedAt: new Date().toISOString() };
+      return discoveredResult(models, started);
     }
   }
 
@@ -239,11 +247,7 @@ export async function discoverProviderModels(
     throw new Error(`Connected to ${base}, but no models were returned by /models.`);
   }
 
-  return {
-    models,
-    latency_ms: Math.round(performance.now() - started),
-    verifiedAt: new Date().toISOString(),
-  };
+  return discoveredResult(models, started);
 }
 
 /** Dynamically discovers live TTS or STT audio models from the chosen voice endpoint (optional helper). */
