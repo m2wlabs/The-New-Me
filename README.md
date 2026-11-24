@@ -55,14 +55,14 @@ One TypeScript engine (`src/lib/aiEngine.ts`) streams replies with the AI SDK fo
 - A 52-week GitHub-style heatmap (Mon–Sun rows, month labels, 5 intensity levels, legend) and a monthly calendar with prev/next navigation.
 - “All non-negotiables” percentage intensity or a single habit’s binary history with its own streak.
 - Accurate per-day denominators (habits created on or before that day; archived habits still count on days they were checked).
-- Click any past or current cell for a day inspector to view or retroactively toggle check-ins.
+- Click any past or current cell for a day inspector to view or retroactively toggle check-ins, and to record or attach voice notes for that day.
 - A manager for adding/editing (title, time of day, colour), reordering, archiving (history preserved) and permanently deleting habits, with per-habit streak and 30-day consistency.
 
 **Reports → Routine consistency** summarizes the selected week or month: overall completion, perfect days, per-routine bars, and a link to the full heatmap.
 
 ## Where data lives
 
-- Database: `%APPDATA%\com.myplanner.app\MyPlanner\my-planner.db` (Tauri app-data dir; WAL mode, `PRAGMA user_version = 4`).
+- Database: `%APPDATA%\com.myplanner.app\MyPlanner\my-planner.db` (Tauri app-data dir; WAL mode, `PRAGMA user_version = 5`).
 - Backups: the folder you pick in Settings / First run. Managed snapshots are `my-planner-YYYYMMDD-HHMMSS.db` (or `.enc` when encrypted with AES-256-GCM + Argon2id). The last `N` (default 30) managed snapshots are kept; `pre-restore-*.db` safety copies and unrelated files are never pruned.
 - AI & voice config: `ai-config.enc` + `ai-config.key` beside the database, never inside backups.
 

@@ -2804,6 +2804,25 @@ a { color: inherit; }
 .routine-today-item:first-child { border-top: 0; }
 .routine-today-title { font-size: 14px; font-weight: 500; flex: 1; }
 .routine-today-title.is-done { text-decoration: line-through; color: var(--muted-foreground); }
+/* ---------- Day voice notes ---------- */
+
+.voice-notes {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--muted);
+}
+.voice-notes-head { display: flex; align-items: center; gap: 10px; }
+.voice-notes-head strong { font-size: 13px; }
+.voice-note-row { display: flex; align-items: center; gap: 10px; }
+.voice-note-row audio { flex: 1; min-width: 0; height: 34px; }
+.voice-note-meta {
+  font-size: 12px;
+  color: var(--muted-foreground);
+  white-space: nowrap;
+}
 
 .routine-dot {
   width: 18px;

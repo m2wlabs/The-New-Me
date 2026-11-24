@@ -14,6 +14,7 @@ pub const TABLES: &[&str] = &[
     "ai_usage_logs",
     "routines",
     "routine_logs",
+    "voice_notes",
 ];
 
 pub fn columns(table: &str) -> Option<&'static [&'static str]> {
@@ -67,6 +68,7 @@ pub fn columns(table: &str) -> Option<&'static [&'static str]> {
         ],
         "routines" => &["title", "time_of_day", "color", "sort_order", "active", "created_at"],
         "routine_logs" => &["routine_id", "date", "completed_at"],
+        "voice_notes" => &["date", "title", "mime", "duration_ms", "audio", "created_at"],
         _ => return None,
     })
 }
@@ -189,7 +191,17 @@ pub fn migrate(path: &std::path::Path) -> Result<(), String> {
                 UNIQUE(routine_id, date)
              );
              CREATE INDEX IF NOT EXISTS idx_routine_logs_date ON routine_logs(date);
-             PRAGMA user_version=4;",
+             CREATE TABLE IF NOT EXISTS voice_notes(
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                date TEXT NOT NULL,
+                title TEXT NOT NULL DEFAULT '',
+                mime TEXT NOT NULL DEFAULT 'audio/webm',
+                duration_ms INTEGER NOT NULL DEFAULT 0,
+                audio TEXT NOT NULL,
+                created_at TEXT NOT NULL
+             );
+             CREATE INDEX IF NOT EXISTS idx_voice_notes_date ON voice_notes(date);
+             PRAGMA user_version=5;",
         )
         .map_err(|e| e.to_string())?;
         return Ok(());
@@ -362,6 +374,26 @@ pub fn migrate(path: &std::path::Path) -> Result<(), String> {
         .map_err(|e| e.to_string())?;
     }
 
+    let version_after_v4: i64 = c
+        .query_row("PRAGMA user_version", [], |r| r.get(0))
+        .map_err(|e| e.to_string())?;
+    if version_after_v4 < 5 {
+        c.execute_batch(
+            "CREATE TABLE IF NOT EXISTS voice_notes(
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                date TEXT NOT NULL,
+                title TEXT NOT NULL DEFAULT '',
+                mime TEXT NOT NULL DEFAULT 'audio/webm',
+                duration_ms INTEGER NOT NULL DEFAULT 0,
+                audio TEXT NOT NULL,
+                created_at TEXT NOT NULL
+             );
+             CREATE INDEX IF NOT EXISTS idx_voice_notes_date ON voice_notes(date);
+             PRAGMA user_version=5;",
+        )
+        .map_err(|e| e.to_string())?;
+    }
+
     Ok(())
 }
 
@@ -456,6 +488,23 @@ fn validate_row(table: &str, obj: &Map<String, Value>, is_insert: bool) -> Resul
         if (is_insert || obj.contains_key("title"))
             && obj.get("title").and_then(|v| v.as_str()).map(str::trim).unwrap_or("").is_empty() {
             return Err("Routine title cannot be empty.".into());
+        }
+    }
+    if table == "voice_notes" {
+        if is_insert
+            && obj.get("date").and_then(|v| v.as_str()).map(str::trim).unwrap_or("").is_empty()
+        {
+            return Err("Voice note date is required.".into());
+        }
+        if is_insert || obj.contains_key("audio") {
+            let audio = obj.get("audio").and_then(|v| v.as_str()).unwrap_or("");
+            if !audio.starts_with("data:audio/") {
+                return Err("Voice note audio must be an audio data URL.".into());
+            }
+            // 8 MB of base64 caps one memo so a day's audio cannot bloat the database and backups.
+            if audio.len() > 8 * 1024 * 1024 {
+                return Err("Voice note is too large (8 MB limit).".into());
+            }
         }
     }
     Ok(())
@@ -752,6 +801,7 @@ pub fn export_all_data(state: State<DbPath>) -> Result<Value, String> {
         "weekly_reports": query_table(&c, "weekly_reports")?,
         "routines": query_table(&c, "routines")?,
         "routine_logs": query_table(&c, "routine_logs")?,
+        "voice_notes": query_table(&c, "voice_notes")?,
     }))
 }
 
@@ -867,7 +917,7 @@ mod tests {
         migrate(&p).unwrap();
         let c = open(&p).unwrap();
         let ver: i64 = c.query_row("PRAGMA user_version", [], |r| r.get(0)).unwrap();
-        assert_eq!(ver, 4);
+        assert_eq!(ver, 5);
         let usage_count: i64 = c
             .query_row("SELECT COUNT(*) FROM ai_usage_logs", [], |r| r.get(0))
             .unwrap();
@@ -894,7 +944,7 @@ mod tests {
         migrate(&p).unwrap();
         let c = open(&p).unwrap();
         let version: i64 = c.query_row("PRAGMA user_version", [], |r| r.get(0)).unwrap();
-        assert_eq!(version, 4);
+        assert_eq!(version, 5);
         c.execute("INSERT INTO routines(title,created_at) VALUES('Walk','2026-11-23T00:00:00Z')", []).unwrap();
         assert_eq!(toggle_routine_log_in(&c, 1, "2026-11-23").unwrap()["completed"], true);
         assert_eq!(toggle_routine_log_in(&c, 1, "2026-11-23").unwrap()["completed"], false);
@@ -902,6 +952,24 @@ mod tests {
         c.execute("DELETE FROM routines WHERE id=1", []).unwrap();
         let remaining: i64 = c.query_row("SELECT COUNT(*) FROM routine_logs", [], |r| r.get(0)).unwrap();
         assert_eq!(remaining, 0);
+        let _ = std::fs::remove_file(&p);
+    }
+
+    #[test]
+    fn voice_notes_round_trip_per_day() {
+        let p = temp_db("voice_notes_v5");
+        migrate(&p).unwrap();
+        let c = open(&p).unwrap();
+        c.execute(
+            "INSERT INTO voice_notes(date,title,mime,duration_ms,audio,created_at)
+             VALUES('2026-11-22','','audio/webm',4200,'data:audio/webm;base64,AAAA','2026-11-22T08:00:00Z')",
+            [],
+        )
+        .unwrap();
+        let rows = query_table(&c, "voice_notes").unwrap();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0]["date"], "2026-11-22");
+        assert_eq!(rows[0]["duration_ms"], 4200);
         let _ = std::fs::remove_file(&p);
     }
 }

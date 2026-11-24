@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { SegmentedControl, useToast } from "@halo-ds/react";
+import { DayVoices } from "../components/DayVoices";
 import { addDays, localDayOfIso, mondayOf, todayLocal, type Row } from "../lib/api";
 import {
   useAiDrawer,
@@ -617,6 +618,7 @@ export function RoutinesPage() {
               <div className="field-hint">No non-negotiables existed on this date.</div>
             )}
           </div>
+          <DayVoices date={inspecting} />
         </Modal>
       )}
 

@@ -223,6 +223,7 @@ function defaultStore(): Store {
       ai_usage_logs: [],
       routines,
       routine_logs,
+      voice_notes: [],
     },
     settings: {
       first_run_done: "1",
@@ -286,11 +287,12 @@ function load(): Store {
   return init;
 }
 
-function save(s: Store) {
+function save(s: Store): boolean {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(s));
+    return true;
   } catch {
-    /* ignore */
+    return false;
   }
 }
 
@@ -578,7 +580,12 @@ export async function browserFallbackInvoke<T>(
         throw new Error("Routine title cannot be empty.");
       }
       s.tables[table] = [...(s.tables[table] ?? []), row];
-      save(s);
+      if (!save(s) && table === "voice_notes") {
+        s.tables[table] = s.tables[table].filter((r) => Number(r.id) !== id);
+        throw new Error(
+          "Browser preview storage is full — delete a voice note or use the desktop app for audio memos.",
+        );
+      }
       return { id } as T;
     }
     case "update_row": {

@@ -39,6 +39,7 @@ export const useWeeklyReports = () => useTable("weekly_reports");
 export const useAiMessages = () => useTable("ai_messages");
 export const useRoutines = () => useTable("routines");
 export const useRoutineLogs = () => useTable("routine_logs");
+export const useVoiceNotes = () => useTable("voice_notes");
 
 export function useSettings() {
   return useQuery({ queryKey: ["settings"], queryFn: api.getSettings });
@@ -75,6 +76,7 @@ export function useAiUsage() {
 }
 
 export const useRoutineMut = () => useMutate("routines");
+export const useVoiceNoteMut = () => useMutate("voice_notes");
 
 export function useToggleRoutineLog() {
   const qc = useQueryClient();
