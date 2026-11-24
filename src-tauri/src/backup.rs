@@ -5,7 +5,7 @@ use aes_gcm::{
     Aes256Gcm, Nonce,
 };
 use argon2::Argon2;
-use chrono::Utc;
+use chrono::{DateTime, Datelike, Local, Utc, Weekday};
 use rand::RngCore;
 use serde_json::json;
 use std::io::Write;
@@ -172,9 +172,41 @@ pub fn backup_now(state: State<DbPath>) -> Result<serde_json::Value, String> {
     do_backup(&state.0)
 }
 
+/// Automatic snapshots happen at most once per weekend: on Saturday or Sunday,
+/// and only when nothing has been backed up since this weekend began. Manual
+/// backups (`backup_now`) ignore this.
+pub fn auto_backup_due(last: Option<&str>, now: DateTime<Local>) -> bool {
+    let days_back = match now.weekday() {
+        Weekday::Sat => 0,
+        Weekday::Sun => 1,
+        _ => return false,
+    };
+    let weekend_start = (now.date_naive() - chrono::Duration::days(days_back))
+        .and_hms_opt(0, 0, 0)
+        .unwrap();
+    last.and_then(|l| DateTime::parse_from_rfc3339(l).ok())
+        .map(|l| l.with_timezone(&Local).naive_local() < weekend_start)
+        .unwrap_or(true)
+}
+
+/// Snapshot only when the weekend rule allows it; otherwise report a skip.
+pub fn auto_backup(db_path: &Path) -> Result<serde_json::Value, String> {
+    let c = db::open(db_path)?;
+    let last: Option<String> = c
+        .query_row("SELECT value FROM settings WHERE key='last_backup_at'", [], |r| {
+            r.get(0)
+        })
+        .ok();
+    drop(c);
+    if !auto_backup_due(last.as_deref(), Local::now()) {
+        return Ok(json!({ "skipped": true }));
+    }
+    do_backup(db_path)
+}
+
 #[tauri::command]
 pub fn schedule_backup(state: State<DbPath>) -> Result<serde_json::Value, String> {
-    do_backup(&state.0)
+    auto_backup(&state.0)
 }
 
 #[tauri::command]
@@ -303,6 +335,23 @@ mod tests {
         assert!(decrypt(b"MPG1short", "s3cret!").is_err());
         // Unencrypted file passes straight through
         assert_eq!(decrypt(payload, "").unwrap(), payload);
+    }
+
+    #[test]
+    fn auto_backup_runs_once_per_weekend() {
+        use chrono::TimeZone;
+        let sat = Local.with_ymd_and_hms(2026, 11, 21, 10, 0, 0).unwrap();
+        let sun = Local.with_ymd_and_hms(2026, 11, 22, 23, 0, 0).unwrap();
+        let wed = Local.with_ymd_and_hms(2026, 11, 25, 10, 0, 0).unwrap();
+        let sat_stamp = "2026-11-21T09:00:00+00:00";
+        let prev_week = "2026-11-14T12:00:00+00:00";
+
+        assert!(!auto_backup_due(Some(prev_week), wed), "weekdays stay quiet");
+        assert!(auto_backup_due(None, sat), "first run ever");
+        assert!(auto_backup_due(Some(prev_week), sat));
+        assert!(!auto_backup_due(Some(sat_stamp), sat), "already done this weekend");
+        assert!(!auto_backup_due(Some(sat_stamp), sun));
+        assert!(auto_backup_due(Some(prev_week), sun));
     }
 
     #[test]

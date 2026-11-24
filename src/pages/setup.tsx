@@ -185,7 +185,7 @@ export function SettingsPage({ initialSection }: { initialSection?: string }) {
               </SettingRow>
               <SettingRow
                 title="Backup retention"
-                hint="How many snapshots to keep before the oldest is removed"
+                hint="How many snapshots to keep before the oldest is removed. Automatic snapshots run once per weekend; Back up now always runs."
               >
                 <div className="setting-control narrow">
                   <Input

@@ -63,7 +63,7 @@ One TypeScript engine (`src/lib/aiEngine.ts`) streams replies with the AI SDK fo
 ## Where data lives
 
 - Database: `%APPDATA%\com.myplanner.app\MyPlanner\my-planner.db` (Tauri app-data dir; WAL mode, `PRAGMA user_version = 5`).
-- Backups: the folder you pick in Settings / First run. Managed snapshots are `my-planner-YYYYMMDD-HHMMSS.db` (or `.enc` when encrypted with AES-256-GCM + Argon2id). The last `N` (default 30) managed snapshots are kept; `pre-restore-*.db` safety copies and unrelated files are never pruned.
+- Backups: the folder you pick in Settings / First run. Automatic snapshots run at most once per weekend (Saturday or Sunday, only if nothing was backed up that weekend yet) and on the first change of that weekend; "Back up now" always runs. Managed snapshots are `my-planner-YYYYMMDD-HHMMSS.db` (or `.enc` when encrypted with AES-256-GCM + Argon2id). The last `N` (default 30) managed snapshots are kept; `pre-restore-*.db` safety copies and unrelated files are never pruned.
 - AI & voice config: `ai-config.enc` + `ai-config.key` beside the database, never inside backups.
 
 ## Structure
