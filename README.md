@@ -20,6 +20,18 @@ The New Me is a **life-change system**, not another task list. It connects the l
 
 Everything is stored locally. There is no account to create and no cloud workspace to sync. You choose which AI provider to connect, and only the requests you send leave your machine.
 
+## Download
+
+Get the latest installers from **[GitHub Releases](https://github.com/m2wlabs/The-New-Me/releases/latest)**.
+
+| Platform | Packages |
+| --- | --- |
+| Windows 10/11 (x64) | `.exe` installer or `.msi` |
+| macOS (Apple Silicon and Intel) | `.dmg` |
+| Linux (x64 and ARM64) | `.AppImage`, `.deb`, or `.rpm` |
+
+The v0.1.0 builds are unsigned. On Windows, choose **More info → Run anyway** if SmartScreen appears. On macOS, right-click the app and choose **Open**, or allow it in **System Settings → Privacy & Security**. There is no auto-updater yet.
+
 ---
 
 ## Why The New Me

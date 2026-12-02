@@ -1,0 +1,105 @@
+name: Release desktop installers
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    if: github.repository == 'm2wlabs/The-New-Me'
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: macOS (Apple Silicon)
+            platform: macos-latest
+            args: --target aarch64-apple-darwin
+          - name: macOS (Intel)
+            platform: macos-latest
+            args: --target x86_64-apple-darwin
+          - name: Linux (x64)
+            platform: ubuntu-22.04
+            args: ""
+          - name: Linux (ARM64)
+            platform: ubuntu-22.04-arm
+            args: ""
+          - name: Windows (x64)
+            platform: windows-latest
+            args: ""
+
+    runs-on: ${{ matrix.platform }}
+
+    steps:
+      - name: Check out the release commit
+        uses: actions/checkout@v7
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+
+      - name: Install Linux system dependencies
+        if: startsWith(matrix.platform, 'ubuntu')
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            libappindicator3-dev \
+            librsvg2-dev \
+            patchelf \
+            xdg-utils \
+            libfuse2
+
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.platform == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+
+      - name: Cache Rust build artifacts
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: "./src-tauri -> target"
+
+      - name: Install frontend dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Build and upload installers
+        uses: tauri-apps/tauri-action@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tagName: v__VERSION__
+          releaseName: The New Me v__VERSION__
+          releaseBody: |
+            The first public release of The New Me — a local-first desktop planner for goals, daily execution, habits, time, money, and AI coaching.
+
+            ## Downloads
+
+            - **Windows 10/11 x64:** `.exe` installer or `.msi`
+            - **macOS:** `.dmg` for Apple Silicon and Intel
+            - **Linux:** `.AppImage`, `.deb`, or `.rpm` for x64 and ARM64
+
+            ## First launch
+
+            - **Windows:** SmartScreen may warn because this build is unsigned. Choose **More info → Run anyway**.
+            - **macOS:** builds are ad-hoc signed, not notarized. Right-click the app and choose **Open**, or allow it in **System Settings → Privacy & Security**.
+            - **Linux AppImage:** run `chmod +x <file>.AppImage` before launching.
+
+            ## Notes
+
+            - This is the first public desktop build; there is no auto-updater yet.
+            - AI features require your own provider API key, configured in Settings. No key is bundled.
+            - Planner data stays on your computer.
+          releaseDraft: true
+          prerelease: false
+          args: ${{ matrix.args }}
+          retryAttempts: 2
+          uploadUpdaterJson: false
