@@ -11,10 +11,11 @@ import {
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useState } from "react";
 import { Button, Icon, Layout, useFirstRunRedirect, useRunning } from "./components/ui";
+import { AiFloatingIsland } from "./components/AiFloatingIsland";
 import { GoalsPage, TodayPage } from "./pages/planning";
 import { MoneyPage, ReportsPage } from "./pages/money";
 import { FirstRunPage, SettingsPage } from "./pages/setup";
-import { AiDrawer, AiPage } from "./pages/ai";
+import { AiPage } from "./pages/ai";
 import { RoutinesPage } from "./pages/routines";
 import {
   AiDrawerContext,
@@ -59,7 +60,7 @@ function Root() {
           onSnooze={review.snooze}
         />
       )}
-      <AiDrawer />
+      <AiFloatingIsland />
     </AiDrawerContext.Provider>
   );
 }
@@ -75,11 +76,8 @@ function ReviewBanner({
 }) {
   const navigate = useNavigate();
   return (
-    <div
-      className={`banner${hasTimer ? " banner--raised" : ""}`}
-      role="status"
-    >
-      <Icon name="bell" size={18} />
+    <div className={`banner${hasTimer ? " banner--raised" : ""}`} role="status">
+      <Icon name="bell" size={16} />
       <span className="banner-text">Weekly review is ready.</span>
       <Button
         size="sm"
@@ -95,7 +93,7 @@ function ReviewBanner({
         Snooze 1h
       </Button>
       <Button size="sm" variant="ghost" onClick={onClose} aria-label="Dismiss">
-        <Icon name="x" size={14} />
+        <Icon name="x" size={13} />
       </Button>
     </div>
   );
@@ -112,8 +110,6 @@ function useWeeklyReview() {
 
     const check = async () => {
       const now = new Date();
-      // Review is due from Sunday's review_time onward, so a missed Sunday (app closed) is caught
-      // the next time the app is open that week. last_review_sent keeps it to one per week.
       const [h = 18, m = 0] = reviewTime.split(":").map(Number);
       const sundayReview = new Date(now);
       sundayReview.setDate(now.getDate() - now.getDay());
@@ -127,12 +123,10 @@ function useWeeklyReview() {
       const lastSent = settings.last_review_sent ?? "";
       if (lastSent === mondayIso) return;
 
-      // Mark sent immediately and show the in-app banner regardless of OS notification permission.
       await api.setSettings({ last_review_sent: mondayIso, snoozed_until: "" }).catch(() => {});
       qc.invalidateQueries({ queryKey: ["settings"] });
       setDue(true);
 
-      // Best-effort native desktop notification.
       if (api.isTauriRuntime()) {
         try {
           const { isPermissionGranted, requestPermission, sendNotification } = await import(
@@ -142,8 +136,8 @@ function useWeeklyReview() {
           if (!granted) granted = (await requestPermission()) === "granted";
           if (granted) {
             sendNotification({
-              title: "Weekly review",
-              body: "Your weekly report is ready. Open My Planner → Reports.",
+              title: "TNM — Weekly review",
+              body: "Your weekly report is ready. Open TNM → Reports.",
             });
           }
         } catch {
@@ -151,7 +145,6 @@ function useWeeklyReview() {
         }
       }
 
-      // Save this week's cleanly filtered report snapshot.
       try {
         await captureWeeklySnapshot(mondayIso);
         qc.invalidateQueries({ queryKey: ["weekly_reports"] });

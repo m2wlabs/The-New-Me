@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { useToast } from "@halo-ds/react";
 import { useVoiceNoteMut, useVoiceNotes } from "../lib/hooks";
-import { Button, Icon } from "./ui";
+import { Button, Icon, useToast } from "./ui";
 
 const MAX_RECORD_MS = 3 * 60_000;
 const MAX_DATA_URL_CHARS = 8 * 1024 * 1024;
@@ -140,23 +139,30 @@ export function DayVoices({ date }: { date: string }) {
   return (
     <div className="voice-notes">
       <div className="voice-notes-head">
-        <strong>Voice notes</strong>
+        <span className="eyebrow">VOICE NOTES</span>
         <span className="spacer" />
         {recording ? (
           <>
             <span className="recording-dot" />
-            <span className="field-hint">{fmtDuration(elapsed)}</span>
+            <span className="field-hint num">{fmtDuration(elapsed)}</span>
             <Button size="sm" variant="danger" onClick={stopRecording}>
-              <Icon name="micOff" size={13} /> Stop
+              <Icon name="micOff" size={12} /> Stop
             </Button>
           </>
         ) : (
           <>
             <Button size="sm" variant="secondary" onClick={() => void startRecording()}>
-              <Icon name="mic" size={13} /> Record
+              <Icon name="mic" size={12} /> Record
             </Button>
-            <Button size="sm" variant="ghost" onClick={() => fileRef.current?.click()}>
-              <Icon name="plus" size={13} /> Attach
+            <Button
+              size="sm"
+              variant="ghost"
+              className="icon-btn"
+              aria-label="Attach audio"
+              title="Attach audio"
+              onClick={() => fileRef.current?.click()}
+            >
+              <Icon name="plus" size={12} />
             </Button>
           </>
         )}
@@ -179,18 +185,20 @@ export function DayVoices({ date }: { date: string }) {
       {dayNotes.map((note) => (
         <div className="voice-note-row" key={note.id}>
           <audio controls preload="none" src={String(note.audio)} />
-          <span className="voice-note-meta">
-            {Number(note.duration_ms) > 0 ? fmtDuration(Number(note.duration_ms)) : "Audio"} ·{" "}
-            {fmtTime(String(note.created_at))}
-          </span>
-          <Button
-            size="sm"
-            variant="ghost"
-            aria-label="Delete voice note"
-            onClick={() => mut.remove.mutate(Number(note.id))}
-          >
-            <Icon name="trash" size={13} />
-          </Button>
+          <div className="voice-note-foot">
+            <span className="voice-note-meta">
+              {Number(note.duration_ms) > 0 ? fmtDuration(Number(note.duration_ms)) : "Audio"} ·{" "}
+              {fmtTime(String(note.created_at))}
+            </span>
+            <button
+              type="button"
+              className="icon-btn"
+              aria-label="Delete voice note"
+              onClick={() => mut.remove.mutate(Number(note.id))}
+            >
+              <Icon name="trash" size={12} />
+            </button>
+          </div>
         </div>
       ))}
     </div>

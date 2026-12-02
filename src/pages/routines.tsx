@@ -1,27 +1,30 @@
 import { useMemo, useState } from "react";
-import { SegmentedControl, useToast } from "@halo-ds/react";
 import { DayVoices } from "../components/DayVoices";
 import { addDays, localDayOfIso, mondayOf, todayLocal, type Row } from "../lib/api";
 import {
-  useAiDrawer,
   useRoutineLogs,
   useRoutineMut,
   useRoutines,
   useToggleRoutineLog,
 } from "../lib/hooks";
+import ScrollArea from "../components/ScrollArea";
 import {
   Button,
-  Card,
   Checkbox,
   Field,
   Icon,
   Input,
   Modal,
   PageHead,
+  PageShell,
+  Progress,
+  RailHeader,
+  SegmentedControl,
   SelectField,
+  useToast,
 } from "../components/ui";
 
-const SWATCHES = ["#5749F4", "#2D9D78", "#E58A45", "#A16CE0", "#D9534F", "#3B82F6", "#EAB308"];
+const SWATCHES = ["#D95D39", "#2A8C68", "#C67D1E", "#5B6B7C", "#C4322B", "#6C47B8"];
 
 const TIME_LABELS: Record<string, string> = {
   morning: "Morning",
@@ -30,7 +33,7 @@ const TIME_LABELS: Record<string, string> = {
   anytime: "Anytime",
 };
 
-const DAY_LABELS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const DAY_LABELS = ["M", "T", "W", "T", "F", "S", "S"];
 
 function createdDay(routine: Row) {
   const raw = String(routine.created_at ?? "");
@@ -64,14 +67,13 @@ export function RoutinesPage() {
   const { data: logs = [] } = useRoutineLogs();
   const routineMut = useRoutineMut();
   const toggle = useToggleRoutineLog();
-  const { openAi } = useAiDrawer();
   const { toast } = useToast();
 
   const today = todayLocal();
   const [view, setView] = useState<"year" | "month">("year");
   const [habitId, setHabitId] = useState<number | "all">("all");
   const [month, setMonth] = useState(() => today.slice(0, 7));
-  const [inspecting, setInspecting] = useState<string | null>(null);
+  const [selectedDate, setSelectedDate] = useState<string>(today);
   const [editing, setEditing] = useState<Row | null>(null);
   const [creating, setCreating] = useState(false);
   const [showArchived, setShowArchived] = useState(false);
@@ -118,6 +120,8 @@ export function RoutinesPage() {
   };
 
   const todayStats = dayStats(today);
+  const selectedStats = dayStats(selectedDate);
+
   const last30 = useMemo(() => {
     let done = 0;
     let total = 0;
@@ -136,8 +140,7 @@ export function RoutinesPage() {
     if (startToday.total > 0 && startToday.pct < 100) cursor = addDays(today, -1);
     for (let i = 0; i < 400; i++) {
       const stats = dayStats(cursor);
-      if (stats.total === 0) break;
-      if (stats.pct < 100) break;
+      if (stats.total === 0 || stats.pct < 100) break;
       streak++;
       cursor = addDays(cursor, -1);
     }
@@ -166,8 +169,7 @@ export function RoutinesPage() {
     let cursor = today;
     if (!isDone(id, today)) cursor = addDays(today, -1);
     for (let i = 0; i < 400; i++) {
-      if (cursor < created) break;
-      if (!isDone(id, cursor)) break;
+      if (cursor < created || !isDone(id, cursor)) break;
       streak++;
       cursor = addDays(cursor, -1);
     }
@@ -180,7 +182,8 @@ export function RoutinesPage() {
       total++;
       if (isDone(id, day)) done++;
     }
-    return { streak, done, total, pct: total ? Math.round((done / total) * 100) : 0 };
+    const last7 = Array.from({ length: 7 }, (_, i) => isDone(id, addDays(today, -(6 - i))));
+    return { streak, done, total, pct: total ? Math.round((done / total) * 100) : 0, last7 };
   };
 
   const filteredHabit = habitId === "all" ? null : sorted.find((r) => Number(r.id) === habitId);
@@ -240,10 +243,9 @@ export function RoutinesPage() {
     const targetIndex = index + delta;
     const target = ordered[targetIndex];
     if (!target) return;
-    let a = Number(routine.sort_order ?? index);
-    let b = Number(target.sort_order ?? targetIndex);
+    const a = Number(routine.sort_order ?? index);
+    const b = Number(target.sort_order ?? targetIndex);
     if (a === b) {
-      // Normalize sequential sort_order when two items share the same value
       ordered.splice(index, 1);
       ordered.splice(targetIndex, 0, routine);
       await Promise.all(
@@ -259,7 +261,11 @@ export function RoutinesPage() {
 
   const archive = async (routine: Row) => {
     await routineMut.update.mutateAsync({ id: Number(routine.id), row: { active: 0 } });
-    toast({ type: "success", title: `Archived "${String(routine.title)}"`, description: "Past check-ins stay in the heatmap." });
+    toast({
+      type: "success",
+      title: `Archived "${String(routine.title)}"`,
+      description: "Past check-ins stay in the heatmap.",
+    });
   };
 
   const restore = async (routine: Row) => {
@@ -272,66 +278,141 @@ export function RoutinesPage() {
     toast({ type: "success", title: `Deleted "${String(routine.title)}"` });
   };
 
-  const inspectStats = inspecting ? dayStats(inspecting) : null;
+  const rail = (
+    <>
+      <RailHeader title="DAY INSPECTOR" />
+
+      <div className="rail-section">
+        <div className="rail-section-head">
+          <div>
+            <div style={{ fontSize: 17, fontWeight: 600, letterSpacing: "-0.02em" }}>
+              {fmtDay(selectedDate)}
+            </div>
+            <div className="field-hint num">
+              {selectedDate === today ? "Today · " : ""}
+              {selectedStats.done} of {selectedStats.total} completed
+            </div>
+          </div>
+          <div style={{ display: "inline-flex", gap: 4 }}>
+            <button
+              type="button"
+              className="icon-btn"
+              aria-label="Previous day"
+              onClick={() => setSelectedDate(addDays(selectedDate, -1))}
+            >
+              <Icon name="chevronLeft" size={13} />
+            </button>
+            <button
+              type="button"
+              className="icon-btn"
+              aria-label="Next day"
+              disabled={selectedDate >= today}
+              onClick={() => setSelectedDate(addDays(selectedDate, 1))}
+            >
+              <Icon name="chevronRight" size={13} />
+            </button>
+          </div>
+        </div>
+        <Progress value={selectedStats.pct} success={selectedStats.total > 0 && selectedStats.pct === 100} />
+      </div>
+
+      <div className="rail-section">
+        <span className="eyebrow">CHECK-INS</span>
+        {routinesForDay(selectedDate).length === 0 ? (
+          <div className="field-hint">No non-negotiables existed on this date.</div>
+        ) : (
+          <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+            {routinesForDay(selectedDate).map((routine) => {
+              const done = isDone(Number(routine.id), selectedDate);
+              return (
+                <div
+                  key={routine.id}
+                  style={{ display: "flex", alignItems: "center", gap: 10, padding: "4px 0" }}
+                >
+                  <Checkbox
+                    checked={done}
+                    label={String(routine.title)}
+                    onChange={() =>
+                      toggle.mutate({ routineId: Number(routine.id), date: selectedDate })
+                    }
+                  />
+                  <span
+                    style={{
+                      flex: 1,
+                      fontSize: 13,
+                      fontWeight: 500,
+                      color: done ? "var(--text-muted)" : "var(--text-primary)",
+                      textDecoration: done ? "line-through" : "none",
+                    }}
+                  >
+                    {String(routine.title)}
+                  </span>
+                  <span className="field-hint" style={{ fontSize: 11 }}>
+                    {TIME_LABELS[String(routine.time_of_day)] ?? "Anytime"}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      <div className="rail-section">
+        <DayVoices date={selectedDate} />
+        <div className="field-hint" style={{ fontSize: 11, lineHeight: 1.4 }}>
+          Stored locally on this day · excluded from JSON export
+        </div>
+      </div>
+
+      <div className="rail-footer">
+        <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12 }}>
+          <span style={{ color: "var(--text-muted)" }}>Best streak</span>
+          <strong className="num">{bestStreak} days</strong>
+        </div>
+        <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12 }}>
+          <span style={{ color: "var(--text-muted)" }}>30-day consistency</span>
+          <strong className="num" style={{ color: "var(--success)" }}>
+            {last30.pct}%
+          </strong>
+        </div>
+      </div>
+    </>
+  );
 
   return (
-    <section className="page">
+    <PageShell rail={rail}>
       <PageHead
         title="Routines"
-        subtitle="Daily non-negotiables, streaks and long-run consistency"
-        stats={[
-          { label: "Today", value: `${todayStats.done} / ${todayStats.total}` },
-          { label: "Current streak", value: `${currentStreak}d` },
-          { label: "Best streak", value: `${bestStreak}d` },
-          { label: "30-day consistency", value: `${last30.pct}%` },
-        ]}
-        actions={
+        subtitle="Daily non-negotiables & consistency"
+        meta={
           <>
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() =>
-                openAi({
-                  prompt:
-                    "Audit my daily non-negotiables and their recent check-ins. Which habits are slipping, what patterns do you see, and what concrete change would protect my streaks?",
-                  extraContext: `Today: ${todayStats.done}/${todayStats.total} non-negotiables. Current streak ${currentStreak} days, best ${bestStreak}, 30-day consistency ${last30.pct}%.`,
-                  autoSend: true,
-                })
-              }
-            >
-              <Icon name="sparkles" size={14} /> Ask AI
-            </Button>
-            <Button variant="primary" size="sm" onClick={() => setCreating(true)}>
-              <Icon name="plus" size={14} /> New non-negotiable
-            </Button>
+            <span className="num">
+              {todayStats.done} / {todayStats.total} today
+            </span>
+            <span className="meta-sep">·</span>
+            <span className="meta-streak num">{currentStreak}d streak</span>
+            <span className="meta-sep">·</span>
+            <span className="num">{bestStreak}d best</span>
+            <span className="meta-sep">·</span>
+            <span className="meta-success num">{last30.pct}% over 30d</span>
           </>
+        }
+        actions={
+          <Button variant="primary" size="sm" onClick={() => setCreating(true)}>
+            <Icon name="plus" size={13} /> New habit
+          </Button>
         }
       />
 
-      <div className="routines-body">
-        <Card className="routine-heatmap-card">
-        <div className="card-head">
-          <span className="card-title">Consistency</span>
-          <span className="spacer" />
-          <SegmentedControl
-            aria-label="Heatmap view"
-            value={view}
-            onValueChange={(v) => setView(v as "year" | "month")}
-            options={[
-              { value: "year", label: "Year" },
-              { value: "month", label: "Monthly" },
-            ]}
-          />
-        </div>
-
-        <div className="card-body pad">
-          <div className="habit-filter-pills">
+      <div className="heatmap-card">
+        <div className="heatmap-controls">
+          <div className="filter-pills">
             <button
               type="button"
               className={`filter-pill${habitId === "all" ? " active" : ""}`}
               onClick={() => setHabitId("all")}
             >
-              All non-negotiables
+              All habits
             </button>
             {sorted.map((routine) => (
               <button
@@ -342,69 +423,77 @@ export function RoutinesPage() {
               >
                 <span className="filter-dot" style={{ background: String(routine.color) }} />
                 {String(routine.title)}
-                {Number(routine.active) !== 1 && <span className="field-hint"> (archived)</span>}
+                {Number(routine.active) !== 1 && <span className="field-hint">(archived)</span>}
               </button>
             ))}
           </div>
+          <SegmentedControl
+            aria-label="Heatmap view"
+            value={view}
+            onValueChange={(v) => setView(v as "year" | "month")}
+            options={[
+              { value: "year", label: "Year" },
+              { value: "month", label: "Month" },
+            ]}
+          />
+        </div>
 
-          {filteredHabit && (
-            <div className="habit-summary">
-              <strong>{String(filteredHabit.title)}</strong>
-              <span className="field-hint">
-                {routineStats(filteredHabit).streak}d streak · {routineStats(filteredHabit).pct}% over
-                30 days
-              </span>
-            </div>
-          )}
+        {filteredHabit && (
+          <div className="field-hint num">
+            <strong>{String(filteredHabit.title)}</strong> · {routineStats(filteredHabit).streak}d
+            streak · {routineStats(filteredHabit).pct}% over 30 days
+          </div>
+        )}
 
-          {view === "year" ? (
-            <div className="heatmap-year">
-              <div className="heatmap-months">
-                {yearColumns.map((week, i) => {
-                  const first = week.find(Boolean) as string;
-                  const prev = i > 0 ? (yearColumns[i - 1].find(Boolean) as string) : null;
-                  const show = !prev || monthLabel(prev) !== monthLabel(first);
-                  return (
-                    <span key={i} className="heatmap-month-label">
-                      {show ? monthLabel(first) : ""}
-                    </span>
-                  );
-                })}
-              </div>
-              <div className="heatmap-body">
-                <div className="heatmap-day-labels">
-                  {DAY_LABELS.map((d, i) => (
-                    <span key={d} className="heatmap-day-label">
-                      {i % 2 === 0 ? d : ""}
-                    </span>
-                  ))}
+        {view === "year" ? (
+          <>
+            <ScrollArea className="heatmap-year-scroll" pan>
+              <div style={{ minWidth: 790 }}>
+                <div className="heatmap-months">
+                  {yearColumns.map((week, i) => {
+                    const first = week.find(Boolean) as string;
+                    const prev = i > 0 ? (yearColumns[i - 1].find(Boolean) as string) : null;
+                    const show = !prev || monthLabel(prev) !== monthLabel(first);
+                    return (
+                      <span key={i} className="heatmap-month-label">
+                        {show ? monthLabel(first) : ""}
+                      </span>
+                    );
+                  })}
                 </div>
-                <div className="heatmap-grid">
-                  {yearColumns.map((week, w) =>
-                    week.map((date, d) => {
-                      const cell = cellFor(date);
-                      const future = date > today;
-                      return (
-                        <button
-                          key={`${w}-${d}`}
-                          type="button"
-                          className={`heatmap-cell level-${cell.level}${future ? " is-future" : ""}`}
-                          style={{
-                            gridColumn: w + 1,
-                            gridRow: d + 1,
-                            ["--habit-color" as string]:
-                              filteredHabit && cell.level > 0 ? String(filteredHabit.color) : undefined,
-                          }}
-                          title={cell.label}
-                          aria-label={cell.label}
-                          disabled={future}
-                          onClick={() => setInspecting(date)}
-                        />
-                      );
-                    }),
-                  )}
+                <div className="heatmap-body">
+                  <div className="heatmap-day-labels">
+                    {DAY_LABELS.map((d, i) => (
+                      <span key={i} className="heatmap-day-label">
+                        {i % 2 === 0 ? d : ""}
+                      </span>
+                    ))}
+                  </div>
+                  <div className="heatmap-grid">
+                    {yearColumns.map((week, w) =>
+                      week.map((date, d) => {
+                        const cell = cellFor(date);
+                        const future = date > today;
+                        return (
+                          <button
+                            key={`${w}-${d}`}
+                            type="button"
+                            className={`heatmap-cell level-${cell.level}${future ? " is-future" : ""}${date === selectedDate ? " is-selected" : ""}`}
+                            style={{ gridColumn: w + 1, gridRow: d + 1 }}
+                            title={cell.label}
+                            aria-label={cell.label}
+                            disabled={future}
+                            onClick={() => setSelectedDate(date)}
+                          />
+                        );
+                      }),
+                    )}
+                  </div>
                 </div>
               </div>
+            </ScrollArea>
+            <div className="heatmap-foot">
+              <span>Click any day to inspect check-ins and voice notes</span>
               <div className="heatmap-legend">
                 <span>Less</span>
                 {[0, 1, 2, 3, 4].map((level) => (
@@ -413,214 +502,168 @@ export function RoutinesPage() {
                 <span>More</span>
               </div>
             </div>
-          ) : (
-            <div className="heatmap-month-view">
-              <div className="heatmap-month-head">
-                <Button size="sm" variant="ghost" aria-label="Previous month" onClick={() => shiftMonth(-1)}>
-                  <Icon name="chevronLeft" size={15} />
-                </Button>
-                <strong>
-                  {new Date(month + "-01T12:00:00").toLocaleDateString(undefined, {
-                    month: "long",
-                    year: "numeric",
-                  })}
-                </strong>
-                <Button size="sm" variant="ghost" aria-label="Next month" onClick={() => shiftMonth(1)}>
-                  <Icon name="chevronRight" size={15} />
-                </Button>
-              </div>
-              <div className="heatmap-month-grid">
-                {DAY_LABELS.map((d) => (
-                  <span key={d} className="heatmap-day-label">
-                    {d}
-                  </span>
-                ))}
-                {monthGrid.map((date, i) => {
-                  if (!date) return <span key={`blank-${i}`} />;
-                  const cell = cellFor(date);
-                  return (
-                    <button
-                      key={date}
-                      type="button"
-                      className={`heatmap-month-cell level-${cell.level}${date > today ? " is-future" : ""}`}
-                      style={{
-                        ["--habit-color" as string]:
-                          filteredHabit && cell.level > 0 ? String(filteredHabit.color) : undefined,
-                      }}
-                      title={cell.label}
-                      aria-label={cell.label}
-                      disabled={date > today}
-                      onClick={() => setInspecting(date)}
-                    >
-                      <span>{Number(date.slice(8))}</span>
-                      <span className="heatmap-month-ratio">
-                        {cell.stats.total ? `${cell.stats.done}/${cell.stats.total}` : ""}
-                      </span>
-                    </button>
-                  );
+          </>
+        ) : (
+          <div>
+            <div className="heatmap-month-head">
+              <Button size="sm" variant="ghost" aria-label="Previous month" onClick={() => shiftMonth(-1)}>
+                <Icon name="chevronLeft" size={14} />
+              </Button>
+              <strong style={{ fontSize: 13.5 }}>
+                {new Date(month + "-01T12:00:00").toLocaleDateString(undefined, {
+                  month: "long",
+                  year: "numeric",
                 })}
-              </div>
+              </strong>
+              <Button size="sm" variant="ghost" aria-label="Next month" onClick={() => shiftMonth(1)}>
+                <Icon name="chevronRight" size={14} />
+              </Button>
             </div>
+            <div className="heatmap-month-grid">
+              {DAY_LABELS.map((d, idx) => (
+                <span key={idx} className="heatmap-day-label" style={{ justifyContent: "center" }}>
+                  {d}
+                </span>
+              ))}
+              {monthGrid.map((date, i) => {
+                if (!date) return <span key={`blank-${i}`} />;
+                const cell = cellFor(date);
+                return (
+                  <button
+                    key={date}
+                    type="button"
+                    className={`heatmap-month-cell level-${cell.level}${date > today ? " is-future" : ""}${date === selectedDate ? " is-selected" : ""}`}
+                    title={cell.label}
+                    aria-label={cell.label}
+                    disabled={date > today}
+                    onClick={() => setSelectedDate(date)}
+                  >
+                    <span>{Number(date.slice(8))}</span>
+                    <span className="heatmap-month-ratio">
+                      {cell.stats.total ? `${cell.stats.done}/${cell.stats.total}` : ""}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+      </div>
+
+      <div className="section-block">
+        <div className="section-head">
+          <span className="eyebrow">NON-NEGOTIABLES</span>
+          <span className="section-count">{activeRoutines.length}</span>
+          <span className="spacer" />
+          {archivedRoutines.length > 0 && (
+            <button
+              type="button"
+              className="section-link"
+              onClick={() => setShowArchived((v) => !v)}
+            >
+              Archived ({archivedRoutines.length})
+              <Icon name={showArchived ? "caretDown" : "chevronRight"} size={11} />
+            </button>
           )}
         </div>
-      </Card>
 
-      <Card className="routine-manager-card">
-        <div className="card-head">
-          <span className="card-title">Non-negotiables</span>
-          <span className="count">{activeRoutines.length}</span>
-          <span className="spacer" />
-          <Button size="sm" variant="secondary" onClick={() => setCreating(true)}>
-            <Icon name="plus" size={13} /> Add
-          </Button>
-        </div>
-        <div className="card-body tight">
+        <div className="hairline-list">
           {activeRoutines.length === 0 && (
-            <div className="empty empty-soft">
-              <Icon name="repeat" size={22} />
+            <div className="empty">
+              <Icon name="repeat" size={20} />
               <div className="empty-title">No non-negotiables yet</div>
               <div>Add 2–4 daily habits you want to protect no matter what.</div>
             </div>
           )}
+
           {activeRoutines.map((routine, index) => {
             const stats = routineStats(routine);
+            const doneToday = isDone(Number(routine.id), today);
             return (
               <div className="routine-row" key={routine.id}>
-                <button
-                  type="button"
-                  className="routine-check"
-                  aria-label={`Toggle ${String(routine.title)} for today`}
-                  onClick={() =>
-                    toggle.mutate({ routineId: Number(routine.id), date: today })
-                  }
-                >
-                  <span
-                    className={`routine-dot${isDone(Number(routine.id), today) ? " is-done" : ""}`}
-                    style={{ background: String(routine.color) }}
-                  >
-                    {isDone(Number(routine.id), today) && <Icon name="check" size={12} />}
-                  </span>
-                </button>
+                <Checkbox
+                  checked={doneToday}
+                  label={`Toggle ${String(routine.title)} for today`}
+                  onChange={() => toggle.mutate({ routineId: Number(routine.id), date: today })}
+                />
+                <span className="theme-dot" style={{ background: String(routine.color) }} />
                 <div className="routine-copy">
                   <strong>{String(routine.title)}</strong>
-                  <span className="field-hint">
-                    {TIME_LABELS[String(routine.time_of_day)] ?? "Anytime"} · {stats.streak}d streak ·{" "}
-                    {stats.pct}% / 30d
+                  <span className="field-hint num">
+                    {TIME_LABELS[String(routine.time_of_day)] ?? "Anytime"} · {stats.streak}d streak
                   </span>
                 </div>
+                <div className="mini-7d" aria-label="Last 7 days">
+                  {stats.last7.map((hit, idx) => (
+                    <span key={idx} className={`mini-7d-dot${hit ? " is-done" : ""}`} />
+                  ))}
+                </div>
+                <span className="routine-pct num">{stats.pct}%</span>
                 <div className="routine-row-actions">
-                  <Button
-                    size="sm"
-                    variant="ghost"
+                  <button
+                    type="button"
+                    className="icon-btn"
                     aria-label="Move up"
                     disabled={index === 0}
                     onClick={() => void move(routine, -1)}
                   >
-                    <Icon name="arrowUp" size={13} />
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="ghost"
+                    <Icon name="arrowUp" size={12} />
+                  </button>
+                  <button
+                    type="button"
+                    className="icon-btn"
                     aria-label="Move down"
                     disabled={index === activeRoutines.length - 1}
                     onClick={() => void move(routine, 1)}
                   >
-                    <Icon name="arrowDown" size={13} />
-                  </Button>
-                  <Button size="sm" variant="ghost" aria-label="Edit" onClick={() => setEditing(routine)}>
+                    <Icon name="arrowDown" size={12} />
+                  </button>
+                  <button
+                    type="button"
+                    className="icon-btn"
+                    aria-label="Edit"
+                    onClick={() => setEditing(routine)}
+                  >
                     <Icon name="edit" size={13} />
-                  </Button>
-                  <Button size="sm" variant="ghost" aria-label="Archive" onClick={() => void archive(routine)}>
-                    <Icon name="folder" size={13} />
-                  </Button>
+                  </button>
+                  <button
+                    type="button"
+                    className="icon-btn"
+                    aria-label="Archive"
+                    onClick={() => void archive(routine)}
+                  >
+                    <Icon name="archive" size={13} />
+                  </button>
                 </div>
               </div>
             );
           })}
 
-          {archivedRoutines.length > 0 && (
-            <div className="routine-archived">
-              <button
-                type="button"
-                className="routine-archived-toggle"
-                onClick={() => setShowArchived((v) => !v)}
-              >
-                <Icon name={showArchived ? "chevronLeft" : "chevronRight"} size={13} />
-                Archived ({archivedRoutines.length})
-              </button>
-              {showArchived &&
-                archivedRoutines.map((routine) => (
-                  <div className="routine-row is-archived" key={routine.id}>
-                    <span className="routine-dot" style={{ background: String(routine.color) }} />
-                    <div className="routine-copy">
-                      <strong>{String(routine.title)}</strong>
-                      <span className="field-hint">Archived · history preserved</span>
-                    </div>
-                    <div className="routine-row-actions">
-                      <Button size="sm" variant="secondary" onClick={() => void restore(routine)}>
-                        Restore
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        aria-label="Delete permanently"
-                        onClick={() => void remove(routine)}
-                      >
-                        <Icon name="trash" size={13} />
-                      </Button>
-                    </div>
-                  </div>
-                ))}
-            </div>
-          )}
-        </div>
-      </Card>
-      </div>
-
-      {inspecting && (
-        <Modal
-          title={fmtDay(inspecting)}
-          label="Day inspector"
-          onClose={() => setInspecting(null)}
-          footer={
-            <>
-              <span className="field-hint">
-                {inspectStats?.done ?? 0} / {inspectStats?.total ?? 0} completed
-              </span>
-              <span className="spacer" />
-              <Button variant="primary" onClick={() => setInspecting(null)}>
-                Done
-              </Button>
-            </>
-          }
-        >
-          <div className="routine-today-list">
-            {routinesForDay(inspecting).map((routine) => (
-              <label className="routine-today-item" key={routine.id}>
-                <Checkbox
-                  checked={isDone(Number(routine.id), inspecting)}
-                  onChange={() =>
-                    toggle.mutate({ routineId: Number(routine.id), date: inspecting })
-                  }
-                  label={String(routine.title)}
-                />
-                <span
-                  className={`routine-today-title${isDone(Number(routine.id), inspecting) ? " is-done" : ""}`}
-                >
-                  {String(routine.title)}
-                </span>
-                <span className="chip chip-neutral">
-                  {TIME_LABELS[String(routine.time_of_day)] ?? "Anytime"}
-                </span>
-              </label>
+          {showArchived &&
+            archivedRoutines.map((routine) => (
+              <div className="routine-row" key={routine.id} style={{ opacity: 0.72 }}>
+                <span className="theme-dot" style={{ background: String(routine.color) }} />
+                <div className="routine-copy">
+                  <strong>{String(routine.title)}</strong>
+                  <span className="field-hint">Archived · history preserved</span>
+                </div>
+                <div className="routine-row-actions">
+                  <Button size="sm" variant="secondary" onClick={() => void restore(routine)}>
+                    Restore
+                  </Button>
+                  <button
+                    type="button"
+                    className="icon-btn"
+                    aria-label="Delete permanently"
+                    onClick={() => void remove(routine)}
+                  >
+                    <Icon name="trash" size={13} />
+                  </button>
+                </div>
+              </div>
             ))}
-            {inspectStats?.total === 0 && (
-              <div className="field-hint">No non-negotiables existed on this date.</div>
-            )}
-          </div>
-          <DayVoices date={inspecting} />
-        </Modal>
-      )}
+        </div>
+      </div>
 
       {(creating || editing) && (
         <RoutineForm
@@ -631,7 +674,7 @@ export function RoutinesPage() {
           }}
         />
       )}
-    </section>
+    </PageShell>
   );
 }
 
@@ -687,7 +730,7 @@ function RoutineForm({ routine, onClose }: { routine: Row | null; onClose: () =>
         </>
       }
     >
-      <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+      <div className="modal-stack">
         <Field label="Title">
           <Input
             value={title}
@@ -715,7 +758,7 @@ function RoutineForm({ routine, onClose }: { routine: Row | null; onClose: () =>
               <button
                 type="button"
                 key={s}
-                className={`swatch ${s === color ? "active" : ""}`}
+                className={`swatch${s === color ? " active" : ""}`}
                 style={{ background: s }}
                 aria-label={`Colour ${s}`}
                 onClick={() => setColor(s)}

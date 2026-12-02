@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { useToast } from "@halo-ds/react";
+import { useToast } from "../components/ui";
 import * as api from "./api";
 import {
   BASE_CURRENCY,

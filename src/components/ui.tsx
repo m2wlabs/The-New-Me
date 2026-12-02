@@ -1,38 +1,90 @@
 import { Outlet, useLocation, useNavigate } from "@tanstack/react-router";
-import { useEffect, useRef, useState, type CSSProperties, type InputHTMLAttributes, type ReactNode, type RefObject } from "react";
 import {
-  Alert,
-  Avatar,
-  Button as HaloButton,
-  Card as HaloCard,
-  Checkbox as HaloCheckbox,
-  Combobox as HaloCombobox,
-  DatePicker,
-  Input as HaloInput,
-  Modal as HaloModal,
-  NavItem,
-  Popover,
-  ProgressBar,
-  Select as HaloSelect,
-  Sidebar,
-  Switch as HaloSwitch,
-  Tab,
-  TabList,
-  TabPanel,
-  Tabs,
-  Tag,
-  Textarea as HaloTextarea,
-  TimePicker,
-  TopBar,
-  useToast,
-} from "@halo-ds/react";
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentType,
+  type CSSProperties,
+  type InputHTMLAttributes,
+  type ReactNode,
+  type RefObject,
+} from "react";
+import { createPortal } from "react-dom";
+import {
+  Archive,
+  ArrowDown,
+  ArrowRight,
+  ArrowSquareOut,
+  ArrowUp,
+  ArrowsClockwise,
+  Bell,
+  CalendarBlank,
+  CalendarPlus,
+  Camera,
+  CaretDoubleRight,
+  CaretDown,
+  CaretLeft,
+  CaretRight,
+  ChartBar,
+  ChartPie,
+  Check,
+  Clock,
+  ClockCounterClockwise,
+  Coins,
+  Copy,
+  CopySimple,
+  Cpu,
+  Database,
+  DotsSixVertical,
+  DotsThree,
+  DownloadSimple,
+  FileText,
+  Fire,
+  Folder,
+  GearSix,
+  Key,
+  Lightning,
+  ListChecks,
+  MagnifyingGlass,
+  Microphone,
+  MicrophoneSlash,
+  Minus,
+  Palette,
+  Pause,
+  PencilSimple,
+  Play,
+  Plus,
+  Repeat,
+  Shield,
+  SidebarSimple,
+  SignOut,
+  SlidersHorizontal,
+  Sparkle,
+  SpeakerHigh,
+  SpeakerSlash,
+  Square,
+  SquaresFour,
+  Stop,
+  Tag as PhTag,
+  Target,
+  Timer,
+  Trash,
+  User,
+  Wallet,
+  Warning,
+  X,
+  type IconProps,
+} from "@phosphor-icons/react";
 import ScrollArea from "./ScrollArea";
 import { ProviderLogo } from "./ProviderLogo";
-import type { Row } from "../lib/api";
-import { addDays, dateToIso as apiDateToIso, todayLocal } from "../lib/api";
+import { TnmLogo } from "./TnmLogo";
+import { addDays, dateToIso as apiDateToIso, isTauriRuntime, todayLocal, type Row } from "../lib/api";
 import { isProviderReady } from "../lib/aiEngine";
 import {
-  useAiDrawer,
   useAiConfig,
   useAiUsage,
   useCurrency,
@@ -48,94 +100,100 @@ import {
   useTimer,
 } from "../lib/hooks";
 
-/* ------------------------------------------------------------------ icons */
+/* ----------------------------------------------------------- Phosphor Icons */
 
-const PATHS: Record<string, string> = {
-  panelLeft: "M4 4h16v16H4z M9 4v16",
-  bell: "M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8 M10.3 21a1.94 1.94 0 0 0 3.4 0",
-  grid: "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",
-  target: "M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0-18 0 M12 12m-5 0a5 5 0 1 0 10 0a5 5 0 1 0-10 0 M12 12m-1 0a1 1 0 1 0 2 0a1 1 0 1 0-2 0",
-  wallet: "M19 7V5a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H5a2 2 0 0 1-2-2V6 M16 13h.01",
-  chart: "M3 3v18h18 M7 16v-4 M12 16V8 M17 16v-7",
-  settings: "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l-.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6h.09A1.65 1.65 0 0 0 10.6 3.09V3a2 2 0 1 1 4 0v.09A1.65 1.65 0 0 0 16.11 4.6a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 20.4 9v.09a1.65 1.65 0 0 0 1.51 1H22a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z",
-  timer: "M10 2h4 M12 14l3-3 M12 22a8 8 0 1 0 0-16 8 8 0 0 0 0 16z",
-  square: "M5 5h14v14H5z",
-  pause: "M9 4v16 M15 4v16",
-  play: "M6 4l14 8-14 8z",
-  calendarPlus: "M8 2v4 M16 2v4 M3 10h18 M21 14V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h8 M16 19h6 M19 16v6",
-  calendar: "M8 2v4 M16 2v4 M3 10h18 M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z",
-  folder: "M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2z",
-  plus: "M12 5v14 M5 12h14",
-  chevronLeft: "m15 18-6-6 6-6",
-  chevronRight: "m9 18 6-6-6-6",
-  download: "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4 M7 10l5 5 5-5 M12 15V3",
-  database: "M12 8c4.42 0 8-1.34 8-3s-3.58-3-8-3-8 1.34-8 3 3.58 3 8 3z M4 5v14c0 1.66 3.58 3 8 3s8-1.34 8-3V5 M4 12c0 1.66 3.58 3 8 3s8-1.34 8-3",
-  clock: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z M12 6v6l4 2",
-  alert: "m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3z M12 9v4 M12 17h.01",
-  palette: "M12 22a10 10 0 1 1 0-20c5.5 0 10 4.5 10 10 0 1.4-1.1 2.5-2.5 2.5H17a2 2 0 0 0-2 2c0 .5.2 1 .5 1.4.4.4.5.9.5 1.4 0 1.5-1.1 2.7-2.5 2.7z M13.5 6.5h.01 M17.5 10.5h.01 M8.5 7.5h.01 M6.5 12.5h.01",
-  tag: "M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z M7 7h.01",
-  check: "m20 6-11 11-5-5",
-  x: "M18 6 6 18 M6 6l12 12",
-  trash: "M3 6h18 M8 6V4h8v2 M19 6l-1 14H6L5 6 M10 11v6 M14 11v6",
-  dots: "M12 12h.01 M19 12h.01 M5 12h.01",
-  pie: "M21.21 15.89A10 10 0 1 1 8 2.83 M22 12A10 10 0 0 0 12 2v10z",
-  refresh: "M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8 M21 3v5h-5 M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16 M8 16H3v5",
-  shield: "M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z",
-  coins: "M12 5c4.42 0 8-1.34 8-3s-3.58-3-8-3-8 1.34-8 3 3.58 3 8 3z M4 5v14c0 1.66 3.58 3 8 3s8-1.34 8-3V5",
-  sparkles: "m12 3 1.9 5.8L20 10.7l-5.1 3.7L16 20l-4-3-4 3 1.1-5.6L4 10.7l6.1-1.9z",
-  edit: "M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z",
-  send: "m22 2-7 20-4-9-9-4Z M22 2 11 13",
-  search: "M11 11m-8 0a8 8 0 1 0 16 0a8 8 0 1 0-16 0 M21 21l-4.3-4.3",
-  key: "M2 18v3c0 .6.4 1 1 1h4v-3h3v-3h2l1.4-1.4a6.5 6.5 0 1 0-4-4Z M16.5 7.5h.01",
-  user: "M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2 M12 7m-4 0a4 4 0 1 0 8 0a4 4 0 1 0-8 0",
-  logout: "M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4 M16 17l5-5-5-5 M21 12H9",
-  external: "M15 3h6v6 M10 14 21 3 M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6",
-  arrowRight: "M5 12h14 m-7-7 7 7-7 7",
-  arrowUp: "M12 19V5 m-6 6 6-6 6 6",
-  copy: "M9 9h11v11H9z M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1",
-  fileText: "M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z M14 2v6h6 M16 13H8 M16 17H8 M10 9H8",
-  zap: "M13 2 3 14h9l-1 8 10-12h-9l1-8z",
-  mic: "M12 2a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V5a3 3 0 0 1 3-3z M19 11a7 7 0 0 1-14 0 M12 18v4 M8 22h8",
-  micOff: "M3 3l18 18 M9 9v2a3 3 0 0 0 5.1 2.1 M15 10V5a3 3 0 0 0-5.7-1.3 M19 11a7 7 0 0 1-11.3 5.6 M12 18v4 M8 22h8",
-  volume: "M11 5 6 9H2v6h4l5 4z M15.5 8.5a5 5 0 0 1 0 7 M19 5a9 9 0 0 1 0 14",
-  volumeOff: "M11 5 6 9H2v6h4l5 4z M22 9l-6 6 M16 9l6 6",
-  repeat: "m17 2 4 4-4 4 M3 11V9a4 4 0 0 1 4-4h14 M7 22l-4-4 4-4 M21 13v2a4 4 0 0 1-4 4H3",
-  flame: "M12 2c2 4 5 6 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 1-3 1-6 1-9z",
-  arrowDown: "M12 5v14 m-6-6 6 6 6-6",
-  sliders: "M4 21v-7 M4 10V3 M12 21v-9 M12 8V3 M20 21v-5 M20 12V3 M1 14h6 M9 8h6 M17 16h6",
+const ICONS: Record<string, ComponentType<IconProps>> = {
+  panelLeft: SidebarSimple,
+  bell: Bell,
+  grid: SquaresFour,
+  target: Target,
+  wallet: Wallet,
+  chart: ChartBar,
+  settings: GearSix,
+  timer: Timer,
+  square: Stop,
+  pause: Pause,
+  play: Play,
+  calendarPlus: CalendarPlus,
+  calendar: CalendarBlank,
+  folder: Folder,
+  plus: Plus,
+  chevronLeft: CaretLeft,
+  chevronRight: CaretRight,
+  caretDown: CaretDown,
+  caretDoubleRight: CaretDoubleRight,
+  download: DownloadSimple,
+  database: Database,
+  clock: Clock,
+  alert: Warning,
+  palette: Palette,
+  tag: PhTag,
+  check: Check,
+  x: X,
+  trash: Trash,
+  dots: DotsThree,
+  drag: DotsSixVertical,
+  archive: Archive,
+  pie: ChartPie,
+  refresh: ArrowsClockwise,
+  shield: Shield,
+  coins: Coins,
+  sparkles: Sparkle,
+  edit: PencilSimple,
+  send: ArrowUp,
+  search: MagnifyingGlass,
+  key: Key,
+  user: User,
+  logout: SignOut,
+  external: ArrowSquareOut,
+  fileText: FileText,
+  zap: Lightning,
+  mic: Microphone,
+  micOff: MicrophoneSlash,
+  volume: SpeakerHigh,
+  volumeOff: SpeakerSlash,
+  repeat: Repeat,
+  flame: Fire,
+  arrowRight: ArrowRight,
+  arrowUp: ArrowUp,
+  arrowDown: ArrowDown,
+  copy: Copy,
+  sliders: SlidersHorizontal,
+  camera: Camera,
+  history: ClockCounterClockwise,
+  listChecks: ListChecks,
+  cpu: Cpu,
+  minus: Minus,
+  maximize: Square,
+  restore: CopySimple,
 };
 
 export function Icon({
   name,
-  size = 20,
+  size = 18,
   className,
   style,
+  weight = "regular",
 }: {
-  name: keyof typeof PATHS | string;
+  name: keyof typeof ICONS | string;
   size?: number;
   className?: string;
   style?: CSSProperties;
+  weight?: IconProps["weight"];
 }) {
+  const Cmp = ICONS[name] ?? SquaresFour;
   return (
-    <svg
+    <Cmp
+      size={size}
+      weight={weight}
       className={className}
-      style={style}
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={1.8}
-      strokeLinecap="round"
-      strokeLinejoin="round"
+      style={{ flex: "0 0 auto", ...style }}
       aria-hidden="true"
-    >
-      <path d={PATHS[name] ?? PATHS.grid} />
-    </svg>
+    />
   );
 }
 
-/* --------------------------------------------------------------- helpers */
+/* ------------------------------------------------------------------ Helpers */
 
 export const fmtHours = (mins: number) => {
   if (!mins || mins <= 0) return "0m";
@@ -186,11 +244,78 @@ export function shiftMonth(month: string, delta: number) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
 }
 export const dateToIso = apiDateToIso;
-function isoToDate(value: string) {
-  return value ? new Date(value + "T12:00:00") : null;
+
+/* ------------------------------------------------------------------- Toasts */
+
+export type ToastType = "success" | "error" | "information" | "warning";
+
+export interface ToastInput {
+  type?: ToastType;
+  title: string;
+  description?: string;
 }
 
-/* ------------------------------------------------------------- primitives */
+interface ToastItem extends ToastInput {
+  id: number;
+}
+
+const ToastContext = createContext<{ toast: (item: ToastInput) => void }>({
+  toast: () => {},
+});
+
+let toastCounter = 1;
+
+export function ToastProvider({ children }: { children: ReactNode }) {
+  const [items, setItems] = useState<ToastItem[]>([]);
+
+  const dismiss = useCallback((id: number) => {
+    setItems((prev) => prev.filter((x) => x.id !== id));
+  }, []);
+
+  const toast = useCallback(
+    (input: ToastInput) => {
+      const id = toastCounter++;
+      setItems((prev) => [...prev.slice(-3), { ...input, id }]);
+      setTimeout(() => dismiss(id), 3600);
+    },
+    [dismiss],
+  );
+
+  return (
+    <ToastContext.Provider value={{ toast }}>
+      {children}
+      {items.length > 0 &&
+        createPortal(
+          <div className="tnm-toast-stack" role="region" aria-label="Notifications">
+            {items.map((item) => (
+              <div key={item.id} className={`tnm-toast is-${item.type ?? "information"}`} role="status">
+                <span className="tnm-toast-dot" aria-hidden="true" />
+                <div className="tnm-toast-copy">
+                  <div className="tnm-toast-title">{item.title}</div>
+                  {item.description && <div className="tnm-toast-desc">{item.description}</div>}
+                </div>
+                <button
+                  type="button"
+                  className="tnm-toast-close"
+                  aria-label="Dismiss"
+                  onClick={() => dismiss(item.id)}
+                >
+                  <Icon name="x" size={12} />
+                </button>
+              </div>
+            ))}
+          </div>,
+          document.body,
+        )}
+    </ToastContext.Provider>
+  );
+}
+
+export function useToast() {
+  return useContext(ToastContext);
+}
+
+/* --------------------------------------------------------------- Primitives */
 
 export function Button({
   children,
@@ -205,28 +330,32 @@ export function Button({
   size?: "sm";
   className?: string;
 } & Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "children">) {
-  const haloVariant = variant === "danger" ? "destructive" : variant;
   return (
-    <HaloButton
+    <button
       type={type}
-      variant={haloVariant}
-      size={size === "sm" ? "sm" : "md"}
-      className={`btn btn-${variant} ${size === "sm" ? "btn-sm" : ""} ${className}`}
-      classNames={{ label: "btn-label" }}
+      className={`btn btn-${variant}${size === "sm" ? " btn-sm" : ""}${className ? ` ${className}` : ""}`}
       {...props}
     >
       {children}
-    </HaloButton>
+    </button>
   );
 }
 
-export function Input(props: Omit<InputHTMLAttributes<HTMLInputElement>, "size"> & { inputRef?: RefObject<HTMLInputElement | null> }) {
-  const { inputRef, ...rest } = props;
-  return <HaloInput ref={inputRef} {...rest} />;
+export function Input({
+  inputRef,
+  className = "",
+  ...rest
+}: Omit<InputHTMLAttributes<HTMLInputElement>, "size"> & {
+  inputRef?: RefObject<HTMLInputElement | null>;
+}) {
+  return <input ref={inputRef} className={`input${className ? ` ${className}` : ""}`} {...rest} />;
 }
 
-export function Textarea(props: React.TextareaHTMLAttributes<HTMLTextAreaElement>) {
-  return <HaloTextarea className={`textarea-control ${props.className ?? ""}`} {...props} />;
+export function Textarea({
+  className = "",
+  ...props
+}: React.TextareaHTMLAttributes<HTMLTextAreaElement>) {
+  return <textarea className={`textarea${className ? ` ${className}` : ""}`} {...props} />;
 }
 
 export function SelectField({
@@ -245,14 +374,23 @@ export function SelectField({
   ariaLabel?: string;
 }) {
   return (
-    <HaloSelect
+    <select
+      className={`select${className ? ` ${className}` : ""}`}
       value={value}
-      onValueChange={onChange}
-      options={options}
-      placeholder={placeholder}
-      aria-label={ariaLabel}
-      className={`input-control ${className}`}
-    />
+      onChange={(e) => onChange(e.target.value)}
+      aria-label={ariaLabel ?? placeholder}
+    >
+      {placeholder && !options.some((o) => o.value === "") && (
+        <option value="" disabled>
+          {placeholder}
+        </option>
+      )}
+      {options.map((opt) => (
+        <option key={opt.value} value={opt.value}>
+          {opt.label}
+        </option>
+      ))}
+    </select>
   );
 }
 
@@ -260,7 +398,7 @@ export function ComboboxField({
   value,
   onChange,
   options,
-  placeholder,
+  placeholder = "Select…",
   className = "",
   ariaLabel,
 }: {
@@ -271,17 +409,94 @@ export function ComboboxField({
   className?: string;
   ariaLabel?: string;
 }) {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const wrapRef = useRef<HTMLDivElement | null>(null);
+  const searchRef = useRef<HTMLInputElement | null>(null);
+
+  const selected = options.find((o) => o.value === value);
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return options;
+    return options.filter(
+      (o) => o.label.toLowerCase().includes(q) || o.value.toLowerCase().includes(q),
+    );
+  }, [options, query]);
+
+  useEffect(() => {
+    if (!open) return;
+    setTimeout(() => searchRef.current?.focus(), 10);
+    const onDocClick = (e: MouseEvent) => {
+      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("mousedown", onDocClick);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDocClick);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
   return (
-    <HaloCombobox
-      value={value}
-      onValueChange={(next) => {
-        if (next != null) onChange(next);
-      }}
-      options={options}
-      placeholder={placeholder}
-      aria-label={ariaLabel}
-      className={`input-control ${className}`}
-    />
+    <div ref={wrapRef} className={`combobox-wrap${className ? ` ${className}` : ""}`}>
+      <button
+        type="button"
+        className="combobox-trigger"
+        aria-label={ariaLabel ?? placeholder}
+        aria-expanded={open}
+        onClick={() => {
+          setQuery("");
+          setOpen((v) => !v);
+        }}
+      >
+        <span className={`combobox-val${selected ? "" : " is-placeholder"}`}>
+          {selected ? selected.label : value || placeholder}
+        </span>
+        <Icon name="caretDown" size={12} className="combobox-caret" />
+      </button>
+      {open && (
+        <div className="combobox-menu" role="listbox">
+          <div className="combobox-search-wrap">
+            <Icon name="search" size={13} className="combobox-search-icon" />
+            <input
+              ref={searchRef}
+              type="text"
+              className="combobox-search"
+              placeholder="Search…"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+          </div>
+          <div className="combobox-options">
+            {filtered.length === 0 ? (
+              <div className="combobox-empty">No matches</div>
+            ) : (
+              filtered.map((opt) => (
+                <button
+                  key={opt.value}
+                  type="button"
+                  role="option"
+                  aria-selected={opt.value === value}
+                  className={`combobox-opt${opt.value === value ? " is-selected" : ""}`}
+                  onClick={() => {
+                    onChange(opt.value);
+                    setOpen(false);
+                  }}
+                >
+                  <span className="combobox-opt-lbl">{opt.label}</span>
+                  {opt.value === value && <Icon name="check" size={12} weight="bold" />}
+                </button>
+              ))
+            )}
+          </div>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -297,14 +512,12 @@ export function DateField({
   className?: string;
 }) {
   return (
-    <DatePicker
-      value={isoToDate(value)}
-      onValueChange={(date) => onChange(date ? dateToIso(date) : "")}
-      format={(date) =>
-        date.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })
-      }
-      aria-label={ariaLabel}
-      className={`input-control ${className}`}
+    <input
+      type="date"
+      className={`input${className ? ` ${className}` : ""}`}
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      aria-label={ariaLabel ?? "Date"}
     />
   );
 }
@@ -323,13 +536,13 @@ export function TimeField({
   step?: number;
 }) {
   return (
-    <TimePicker
-      value={value || undefined}
-      onValueChange={onChange}
-      step={step}
-      hourCycle={12}
-      aria-label={ariaLabel}
-      className={`input-control ${className}`}
+    <input
+      type="time"
+      step={step * 60}
+      className={`input${className ? ` ${className}` : ""}`}
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      aria-label={ariaLabel ?? "Time"}
     />
   );
 }
@@ -344,12 +557,19 @@ export function Checkbox({
   label: string;
 }) {
   return (
-    <HaloCheckbox
-      checked={checked}
-      onCheckedChange={() => onChange()}
+    <button
+      type="button"
+      role="checkbox"
+      aria-checked={checked}
       aria-label={label}
-      classNames={{ control: "task-check" }}
-    />
+      className={`tnm-check${checked ? " is-checked" : ""}`}
+      onClick={(e) => {
+        e.stopPropagation();
+        onChange();
+      }}
+    >
+      {checked && <Icon name="check" size={10} weight="bold" />}
+    </button>
   );
 }
 
@@ -363,43 +583,176 @@ export function Switch({
   label: string;
 }) {
   return (
-    <HaloSwitch
-      checked={checked}
-      onCheckedChange={onChange}
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
       aria-label={label}
-      size="md"
-      className="switch-control"
-    />
+      className={`tnm-switch${checked ? " is-on" : ""}`}
+      onClick={() => onChange(!checked)}
+    >
+      <span className="tnm-switch-knob" />
+    </button>
   );
 }
 
-const READABLE = (hex: string) => {
-  const m = /^#?([0-9a-f]{6})$/i.exec(hex || "");
-  if (!m) return "#ffffff";
-  const n = parseInt(m[1], 16);
-  const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255];
-  return (0.299 * r + 0.587 * g + 0.114 * b) / 255 > 0.62 ? "#1c221c" : "#ffffff";
-};
+export function SegmentedControl({
+  value,
+  onValueChange,
+  options,
+  className = "",
+  "aria-label": ariaLabel,
+}: {
+  value: string;
+  onValueChange: (value: string) => void;
+  options: { value: string; label: string }[];
+  className?: string;
+  "aria-label"?: string;
+}) {
+  return (
+    <div
+      className={`seg-control${className ? ` ${className}` : ""}`}
+      role="tablist"
+      aria-label={ariaLabel}
+    >
+      {options.map((opt) => (
+        <button
+          key={opt.value}
+          type="button"
+          role="tab"
+          aria-selected={value === opt.value}
+          className={`seg-btn${value === opt.value ? " is-active" : ""}`}
+          onClick={() => onValueChange(opt.value)}
+        >
+          {opt.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function Popover({
+  open,
+  onOpenChange,
+  trigger,
+  title,
+  description,
+  showClose = false,
+  align = "end",
+  side = "bottom",
+  children,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  trigger: ReactNode;
+  title?: string;
+  description?: string;
+  showClose?: boolean;
+  align?: "start" | "end" | "center";
+  side?: "top" | "bottom";
+  children: ReactNode;
+}) {
+  const wrapRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent) => {
+      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) {
+        onOpenChange(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onOpenChange(false);
+    };
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open, onOpenChange]);
+
+  return (
+    <div ref={wrapRef} className="popover-wrap">
+      <div
+        className="popover-trigger-slot"
+        onClick={(e) => {
+          e.stopPropagation();
+          onOpenChange(!open);
+        }}
+      >
+        {trigger}
+      </div>
+      {open && (
+        <div
+          className={`popover-panel align-${align} side-${side}`}
+          role="dialog"
+          onClick={(e) => e.stopPropagation()}
+        >
+          {(title || showClose) && (
+            <div className="popover-head">
+              <div className="popover-head-copy">
+                {title && <div className="popover-title">{title}</div>}
+                {description && <div className="popover-desc">{description}</div>}
+              </div>
+              {showClose && (
+                <button
+                  type="button"
+                  className="icon-btn"
+                  aria-label="Close"
+                  onClick={() => onOpenChange(false)}
+                >
+                  <Icon name="x" size={13} />
+                </button>
+              )}
+            </div>
+          )}
+          <div className="popover-content">{children}</div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function Tag({
+  children,
+  color = "neutral",
+  className = "",
+  style,
+}: {
+  children: ReactNode;
+  color?: "neutral" | "green" | "red" | "blue" | "purple" | "orange" | string;
+  size?: "sm" | "md";
+  className?: string;
+  style?: CSSProperties;
+}) {
+  const known = ["neutral", "green", "red", "blue", "purple", "orange"].includes(color);
+  return (
+    <span
+      className={`chip ${known ? `chip-${color}` : "chip-neutral"}${className ? ` ${className}` : ""}`}
+      style={style}
+    >
+      {children}
+    </span>
+  );
+}
 
 export function ThemeChip({ themeId, themes }: { themeId: number | null; themes: Row[] }) {
   const t = themes.find((x) => Number(x.id) === Number(themeId));
   if (!t) {
     return (
-      <Tag color="orange" size="sm" className="chip">
-        Unaligned
-      </Tag>
+      <span className="theme-inline is-muted">
+        <span className="theme-dot" style={{ background: "var(--warning)" }} />
+        <span>Unaligned</span>
+      </span>
     );
   }
-  const color = String(t.color || "#D9D9DB");
+  const color = String(t.color || "var(--accent)");
   return (
-    <Tag
-      size="sm"
-      color={color}
-      className="chip"
-      styles={{ root: { background: color, color: READABLE(color) } }}
-    >
-      {String(t.name)}
-    </Tag>
+    <span className="theme-inline">
+      <span className="theme-dot" style={{ background: color }} />
+      <span>{String(t.name)}</span>
+    </span>
   );
 }
 
@@ -414,7 +767,7 @@ const STATE_COLOR: Record<string, "neutral" | "green" | "red" | "blue" | "purple
 
 export function StateChip({ status, label }: { status: string; label?: string }) {
   return (
-    <Tag size="sm" color={STATE_COLOR[status] ?? "neutral"} className="chip">
+    <Tag color={STATE_COLOR[status] ?? "neutral"}>
       {label ?? status}
     </Tag>
   );
@@ -424,47 +777,65 @@ export function Progress({
   value,
   success = false,
   slim = false,
+  color,
 }: {
   value: number;
   success?: boolean;
   slim?: boolean;
+  color?: string;
 }) {
+  const clamped = Math.max(0, Math.min(100, value));
   return (
-    <ProgressBar
-      value={Math.max(0, Math.min(100, value))}
-      status={success ? "success" : "default"}
-      size="md"
-      valueLabel={false}
-      className={`progress ${slim ? "progress-slim" : ""}`}
-    />
+    <div
+      className={`tnm-progress${slim ? " is-slim" : ""}`}
+      role="progressbar"
+      aria-valuenow={Math.round(clamped)}
+      aria-valuemin={0}
+      aria-valuemax={100}
+    >
+      <div
+        className={`tnm-progress-fill${success ? " is-success" : ""}`}
+        style={{
+          width: `${clamped}%`,
+          background: success ? "var(--success)" : color,
+        }}
+      />
+    </div>
   );
 }
 
-/** An amount with the currency symbol set smaller, so the digits carry the weight. */
+/** An amount with the currency symbol set smaller, so the Bai Jamjuree digits carry the weight. */
 export function Money({
   minor,
   amount,
-  className,
+  className = "",
+  hideSign = false,
 }: {
   minor?: number;
   amount?: number;
   className?: string;
+  hideSign?: boolean;
 }) {
   const { parts, partsOf } = useCurrency();
+  const rawMinor = minor ?? 0;
+  const rawAmount = amount ?? 0;
+  const effectiveMinor = hideSign ? Math.abs(rawMinor) : rawMinor;
+  const effectiveAmount = hideSign ? Math.abs(rawAmount) : rawAmount;
   const { symbol, value, symbolLast } =
-    amount === undefined ? parts(minor ?? 0) : partsOf(amount);
+    amount === undefined ? parts(effectiveMinor) : partsOf(effectiveAmount);
+  const cleanValue = hideSign ? value.replace(/^[+-]/, "") : value;
   const mark = symbol ? <span className="currency-symbol">{symbol}</span> : null;
   return (
-    <span className={className}>
+    <span className={`money-val num${className ? ` ${className}` : ""}`}>
       {symbolLast ? (
         <>
-          {value}
+          {cleanValue}
           {mark}
         </>
       ) : (
         <>
           {mark}
-          {value}
+          {cleanValue}
         </>
       )}
     </span>
@@ -483,14 +854,14 @@ export function Card({
   onClick?: () => void;
 }) {
   return (
-    <HaloCard className={`card ${className}`} styles={{ content: { padding: 0 } }} {...rest}>
+    <div className={`card${className ? ` ${className}` : ""}`} {...rest}>
       {children}
-    </HaloCard>
+    </div>
   );
 }
 
 export function Section({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return <div className={`page-section ${className}`}>{children}</div>;
+  return <div className={`page-section${className ? ` ${className}` : ""}`}>{children}</div>;
 }
 
 export function Field({
@@ -505,7 +876,7 @@ export function Field({
   className?: string;
 }) {
   return (
-    <div className={`field ${className}`}>
+    <div className={`field${className ? ` ${className}` : ""}`}>
       {label && <span className="field-label">{label}</span>}
       {children}
       {hint && <span className="field-hint">{hint}</span>}
@@ -513,41 +884,121 @@ export function Field({
   );
 }
 
-export function PageHead({
+export function Alert({
+  type = "information",
   title,
-  subtitle,
-  stats,
+  description,
   actions,
 }: {
+  type?: "information" | "warning" | "error" | "success";
+  variant?: "soft" | "solid";
   title: string;
-  subtitle?: ReactNode;
-  stats?: { label: string; value: string }[];
+  description?: ReactNode;
   actions?: ReactNode;
 }) {
   return (
-    <div className="page-head">
-      <div>
-        <h1 className="page-title">{title}</h1>
-        {subtitle && <div className="page-sub">{subtitle}</div>}
-      </div>
-      <div className="page-head-right">
-        {stats && (
-          <div className="page-stats">
-            {stats.map((s) => (
-              <div className="page-stat" key={s.label}>
-                <span className="stat-label">{s.label}</span>
-                <span className="stat-value">{s.value}</span>
-              </div>
-            ))}
-          </div>
-        )}
-        {actions && <div className="page-actions">{actions}</div>}
+    <div className={`tnm-alert is-${type}`} role="status">
+      <Icon
+        name={type === "error" || type === "warning" ? "alert" : type === "success" ? "check" : "bell"}
+        size={16}
+        className="tnm-alert-icon"
+      />
+      <div className="tnm-alert-body">
+        <div className="tnm-alert-title">{title}</div>
+        {description && <div className="tnm-alert-desc">{description}</div>}
+        {actions && <div className="tnm-alert-actions">{actions}</div>}
       </div>
     </div>
   );
 }
 
-/* ------------------------------------------------------------------ shell */
+export function PageHead({
+  title,
+  subtitle,
+  meta,
+  actions,
+}: {
+  title: string;
+  subtitle?: ReactNode;
+  meta?: ReactNode;
+  stats?: { label: string; value: string }[];
+  actions?: ReactNode;
+}) {
+  return (
+    <header className="page-head">
+      <div className="page-head-main">
+        <div className="page-title-line">
+          <h1 className="page-title">{title}</h1>
+          {subtitle && <span className="page-sub">{subtitle}</span>}
+        </div>
+        {meta && <div className="page-meta">{meta}</div>}
+      </div>
+      {actions && <div className="page-actions">{actions}</div>}
+    </header>
+  );
+}
+
+/* ----------------------------------------------------------- Right Rail Ctx */
+
+interface RightRailCtxValue {
+  collapsed: boolean;
+  setCollapsed: (v: boolean) => void;
+  toggle: () => void;
+}
+
+const RightRailContext = createContext<RightRailCtxValue>({
+  collapsed: false,
+  setCollapsed: () => {},
+  toggle: () => {},
+});
+
+export function useRightRail() {
+  return useContext(RightRailContext);
+}
+
+export function PageShell({
+  children,
+  rail,
+}: {
+  children: ReactNode;
+  rail?: ReactNode;
+}) {
+  const { collapsed } = useRightRail();
+  return (
+    <div className="workspace-split">
+      <ScrollArea className="workspace-scroll">
+        <div className="workspace-main">{children}</div>
+      </ScrollArea>
+      {rail && !collapsed && (
+        <ScrollArea className="right-rail-scroll">
+          <aside className="right-rail" aria-label="Inspector">
+            {rail}
+          </aside>
+        </ScrollArea>
+      )}
+    </div>
+  );
+}
+
+export function RailHeader({ title }: { title: string }) {
+  const { toggle } = useRightRail();
+  return (
+    <div className="rail-head">
+      <span className="eyebrow">{title}</span>
+      <button
+        type="button"
+        className="icon-btn"
+        aria-label="Collapse panel"
+        title="Collapse panel"
+        onClick={toggle}
+      >
+        <Icon name="caretDoubleRight" size={13} />
+      </button>
+    </div>
+  );
+}
+
+/* --------------------------------------------------------------- App Shell */
 
 const NAV = [
   { to: "/today", label: "Today", icon: "grid" },
@@ -570,18 +1021,136 @@ const TITLES: Record<string, string> = {
   "/first-run": "First run",
 };
 
-function initialsFrom(name?: string | null, email?: string | null) {
-  const src = (name || email || "MP").trim();
-  const parts = src.split(/\s+/).filter(Boolean);
-  if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
-  return src.slice(0, 2).toUpperCase();
+function elapsed(startUtc: string) {
+  const ms = Date.now() - new Date(startUtc).getTime();
+  const s = Math.max(0, Math.floor(ms / 1000));
+  return `${String(Math.floor(s / 3600)).padStart(2, "0")}:${String(Math.floor((s % 3600) / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+}
+
+export function useRunning() {
+  const { data: entries = [] } = useTimeEntries();
+  const { data: tasks = [] } = useTasks();
+  const running = entries.find((e) => e.end_utc == null);
+  return {
+    running,
+    task: running ? tasks.find((t) => Number(t.id) === Number(running.task_id)) : undefined,
+  };
+}
+
+function DynamicIslandTimer() {
+  const { running, task } = useRunning();
+  const { stop } = useTimer();
+  const navigate = useNavigate();
+  const [, setNow] = useState(Date.now());
+
+  useEffect(() => {
+    if (!running) return;
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [running]);
+
+  if (!running) return null;
+
+  return (
+    <div className="dynamic-island" role="status" aria-live="polite" data-tauri-drag-region="false">
+      <button
+        type="button"
+        className="dynamic-island-main"
+        onClick={() => navigate({ to: "/today" })}
+        title={task ? String(task.title) : "Focus timer running"}
+      >
+        <span className="island-pulse" aria-hidden="true">
+          <span className="island-pulse-halo" />
+          <span className="island-pulse-core" />
+        </span>
+        <span className="island-task">{task ? String(task.title) : "Focus timer"}</span>
+        <span className="island-sep" aria-hidden="true" />
+        <span className="island-time num">{elapsed(String(running.start_utc))}</span>
+      </button>
+      <button
+        type="button"
+        className="island-stop"
+        onClick={() => stop.mutate()}
+        aria-label="Stop timer"
+        title="Stop timer"
+      >
+        <Icon name="square" size={9} weight="fill" />
+      </button>
+    </div>
+  );
+}
+
+function WindowControls() {
+  const [maximized, setMaximized] = useState(false);
+  const tauri = isTauriRuntime();
+
+  useEffect(() => {
+    if (!tauri) return;
+    let active = true;
+    let unlisten: (() => void) | undefined;
+    (async () => {
+      try {
+        const { getCurrentWindow } = await import("@tauri-apps/api/window");
+        const win = getCurrentWindow();
+        if (active) setMaximized(await win.isMaximized());
+        unlisten = await win.onResized(async () => {
+          if (active) setMaximized(await win.isMaximized());
+        });
+      } catch {
+        /* ignore outside Tauri */
+      }
+    })();
+    return () => {
+      active = false;
+      unlisten?.();
+    };
+  }, [tauri]);
+
+  if (!tauri) return null;
+
+  const act = (fn: (w: Awaited<ReturnType<typeof import("@tauri-apps/api/window")["getCurrentWindow"]>>) => Promise<void>) => {
+    void import("@tauri-apps/api/window").then(({ getCurrentWindow }) => fn(getCurrentWindow()));
+  };
+
+  return (
+    <>
+      <span className="tb-divider" aria-hidden="true" />
+      <div className="win-controls" data-tauri-drag-region="false">
+        <button
+          type="button"
+          className="win-btn"
+          aria-label="Minimize"
+          title="Minimize"
+          onClick={() => act((w) => w.minimize())}
+        >
+          <Icon name="minus" size={12} />
+        </button>
+        <button
+          type="button"
+          className="win-btn"
+          aria-label={maximized ? "Restore" : "Maximize"}
+          title={maximized ? "Restore" : "Maximize"}
+          onClick={() => act((w) => w.toggleMaximize())}
+        >
+          <Icon name={maximized ? "restore" : "maximize"} size={11} />
+        </button>
+        <button
+          type="button"
+          className="win-btn is-close"
+          aria-label="Close"
+          title="Close"
+          onClick={() => act((w) => w.close())}
+        >
+          <Icon name="x" size={12} />
+        </button>
+      </div>
+    </>
+  );
 }
 
 export function Layout() {
   const location = useLocation();
   const navigate = useNavigate();
-  const { openAi } = useAiDrawer();
-  const { running } = useRunning();
   const { data: aiConfig } = useAiConfig();
   const { data: aiUsage } = useAiUsage();
   const { data: tasks = [] } = useTasks();
@@ -590,33 +1159,28 @@ export function Layout() {
   const reschedule = useRescheduleOverdue();
 
   const current = TITLES[location.pathname] ?? "Today";
-  const [collapsed, setCollapsed] = useState(() => localStorage.getItem("sidebar-collapsed") === "1");
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(
+    () => localStorage.getItem("tnm-sidebar-collapsed") === "1",
+  );
+  const [railCollapsed, setRailCollapsed] = useState(
+    () => localStorage.getItem("tnm-right-rail-collapsed") === "1",
+  );
   const [notifOpen, setNotifOpen] = useState(false);
   const [acctOpen, setAcctOpen] = useState(false);
-  const contentRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    localStorage.setItem("sidebar-collapsed", collapsed ? "1" : "0");
-  }, [collapsed]);
+    localStorage.setItem("tnm-sidebar-collapsed", sidebarCollapsed ? "1" : "0");
+  }, [sidebarCollapsed]);
 
-  // Reset main scroll position cleanly whenever navigating to another page.
   useEffect(() => {
-    contentRef.current?.scrollTo({ top: 0 });
-  }, [location.pathname]);
-
-  // Global keyboard shortcut Ctrl+K / Cmd+K opens AI Coach drawer.
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
-        e.preventDefault();
-        openAi();
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [openAi]);
+    localStorage.setItem("tnm-right-rail-collapsed", railCollapsed ? "1" : "0");
+  }, [railCollapsed]);
 
   const today = todayLocal();
+  const todayPlannedCount = tasks.filter(
+    (t) => String(t.planned_date) === today && t.status !== "done",
+  ).length;
+  const activeGoalsCount = goals.filter((g) => g.status !== "done").length;
   const overdueTasks = tasks.filter((t) => String(t.planned_date) < today && t.status !== "done");
   const nextWeek = addDays(today, 7);
   const upcomingGoals = goals.filter(
@@ -624,136 +1188,104 @@ export function Layout() {
   );
   const alertCount = overdueTasks.length + upcomingGoals.length;
 
-  const go = (to: string) => (event: React.MouseEvent<HTMLElement>) => {
-    event.preventDefault();
-    navigate({ to });
-  };
-
-  const navItem = (to: string, label: string, icon: string) => {
-    const isSelected = location.pathname === to || (to === "/today" && location.pathname === "/");
-    return (
-      <NavItem
-        key={to}
-        href={to}
-        selected={isSelected}
-        onClick={go(to)}
-        icon={<Icon name={icon} size={22} />}
-        className="nav-item"
-      >
-        {label}
-      </NavItem>
-    );
-  };
-
   const enabledProviders = (aiConfig?.providers ?? []).filter((p) => isProviderReady(p));
   const activeProvider =
     enabledProviders.find((p) => p.id === aiConfig?.activeProviderId) ?? enabledProviders[0];
-  const displayName = activeProvider?.name || "No AI provider";
-  const displayMeta = activeProvider?.model || "Add an AI provider";
-  const avatarInitials = initialsFrom(activeProvider?.name, activeProvider?.model);
+
+  const navBadge = (to: string) => {
+    if (to === "/today" && todayPlannedCount > 0) return String(todayPlannedCount);
+    if (to === "/goals" && activeGoalsCount > 0) return String(activeGoalsCount);
+    return "";
+  };
+
+  const navItem = (to: string, label: string, icon: string) => {
+    const selected = location.pathname === to || (to === "/today" && location.pathname === "/");
+    const badge = navBadge(to);
+    return (
+      <button
+        key={to}
+        type="button"
+        className={`nav-item${selected ? " is-active" : ""}`}
+        aria-current={selected ? "page" : undefined}
+        onClick={() => navigate({ to })}
+      >
+        <Icon name={icon} size={16} weight={selected ? "fill" : "regular"} className="nav-icon" />
+        <span className="nav-label">{label}</span>
+        {badge && <span className="nav-badge num">{badge}</span>}
+      </button>
+    );
+  };
+
+  const handleTitleDoubleClick = () => {
+    if (!isTauriRuntime()) return;
+    void import("@tauri-apps/api/window").then(({ getCurrentWindow }) => getCurrentWindow().toggleMaximize());
+  };
 
   return (
-    <div
-      className={`shell${collapsed ? " shell--collapsed" : ""}${running ? " shell--timer" : ""}`}
+    <RightRailContext.Provider
+      value={{
+        collapsed: railCollapsed,
+        setCollapsed: setRailCollapsed,
+        toggle: () => setRailCollapsed((c) => !c),
+      }}
     >
-      <Sidebar
-        className="sidebar"
-        aria-label="Main"
-        collapsed={collapsed}
-        header={
-          <div className="brand" onClick={() => navigate({ to: "/today" })} style={{ cursor: "pointer" }}>
-            <img className="brand-mark" src="/my-planner-mark.svg" alt="" aria-hidden="true" />
-            <span className="brand-name">MY PLANNER</span>
-          </div>
-        }
-        user={
-          <button
-            type="button"
-            className="side-user side-user-btn"
-            onClick={() => navigate({ to: "/settings", search: { section: "ai-providers" } })}
-            title={activeProvider ? `${displayName} (${displayMeta})` : "Connect an AI provider"}
-          >
-            {activeProvider ? (
-              <ProviderLogo catalogId={activeProvider.catalogId} kind={activeProvider.kind} size={16} />
-            ) : (
-              <Avatar
-                initials={avatarInitials}
-                size="sm"
-                className="avatar"
-              />
-            )}
-            <div className="side-user-copy">
-              <div className="side-user-name">{displayName}</div>
-              <div className="side-user-meta">{displayMeta}</div>
-            </div>
-            <span className="side-user-action" aria-hidden="true">
-              <Icon name="chevronRight" size={16} />
+      <div className="app-frame">
+        <header
+          className="titlebar"
+          data-tauri-drag-region
+          onDoubleClick={handleTitleDoubleClick}
+        >
+          <div className="tb-left" data-tauri-drag-region>
+            <button
+              type="button"
+              className="tb-brand"
+              data-tauri-drag-region="false"
+              onClick={() => navigate({ to: "/today" })}
+              title="TNM — The New Me"
+            >
+              <TnmLogo size={20} />
+              <span className="tb-wordmark">TNM</span>
+            </button>
+            <span className="tb-divider" aria-hidden="true" />
+            <button
+              type="button"
+              className={`tb-icon-btn${!sidebarCollapsed ? " is-active" : ""}`}
+              data-tauri-drag-region="false"
+              aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+              title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+              onClick={() => setSidebarCollapsed((c) => !c)}
+            >
+              <Icon name="panelLeft" size={15} />
+            </button>
+            <span className="tb-page-label" data-tauri-drag-region>
+              {current}
             </span>
-          </button>
-        }
-      >
-        <div className="nav-section">Workspace</div>
-        {NAV.map((item) => navItem(item.to, item.label, item.icon))}
-        <div className="nav-section">Manage</div>
-        {navItem("/settings", "Settings", "settings")}
-      </Sidebar>
+          </div>
 
-      <main className="main">
-        <TopBar
-          className="topbar"
-          aria-label="Top"
-          logo={
-            <>
-              <HaloButton
-                variant="ghost"
-                size="sm"
-                iconOnly
-                aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-                title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-                className="topbar-toggle"
-                onClick={() => setCollapsed((c) => !c)}
-              >
-                <Icon name="panelLeft" size={19} />
-              </HaloButton>
-              <div className="crumbs">
-                <span>My Planner</span>
-                <Icon name="chevronRight" size={14} />
-                <span className="current">{current}</span>
-              </div>
-            </>
-          }
-          actions={
-            <>
-              <button
-                type="button"
-                className={`ai-pill-btn${activeProvider ? " is-live" : ""}`}
-                onClick={() => openAi()}
-                title="Open AI Coach (Ctrl+K)"
-              >
-                <Icon name="sparkles" size={14} />
-                <span>Ask AI</span>
-                <kbd>Ctrl+K</kbd>
-              </button>
+          <div className="tb-center" data-tauri-drag-region>
+            <DynamicIslandTimer />
+          </div>
 
+          <div className="tb-right" data-tauri-drag-region>
+            <div data-tauri-drag-region="false" style={{ display: "flex", alignItems: "center", gap: 6 }}>
               <Popover
                 open={notifOpen}
                 onOpenChange={setNotifOpen}
                 side="bottom"
                 align="end"
                 title="Workspace pulse"
-                description="Overdue tasks, upcoming deadlines, and backup status"
+                description="Overdue tasks, deadlines, and backup status"
                 showClose
                 trigger={
-                  <HaloButton
-                    variant="ghost"
-                    size="sm"
-                    iconOnly
+                  <button
+                    type="button"
+                    className="tb-icon-btn notif-trigger"
                     aria-label="Notifications"
-                    className="icon-btn notif-trigger"
+                    title="Notifications"
                   >
-                    <Icon name="bell" size={19} />
+                    <Icon name="bell" size={15} />
                     {alertCount > 0 && <span className="notif-dot" aria-hidden="true" />}
-                  </HaloButton>
+                  </button>
                 }
               >
                 <div className="popover-stack">
@@ -763,7 +1295,7 @@ export function Layout() {
                         <strong>
                           {overdueTasks.length} overdue {overdueTasks.length === 1 ? "task" : "tasks"}
                         </strong>
-                        <span>Carry them forward to today or review on Today.</span>
+                        <span>Carry them forward to today.</span>
                       </div>
                       <Button
                         size="sm"
@@ -778,7 +1310,7 @@ export function Layout() {
                     </div>
                   ) : (
                     <div className="popover-item muted">
-                      <Icon name="check" size={16} />
+                      <Icon name="check" size={15} />
                       <span>Zero overdue tasks — you're caught up.</span>
                     </div>
                   )}
@@ -797,7 +1329,7 @@ export function Layout() {
                           }}
                         >
                           <span>{String(g.title)}</span>
-                          <span className="field-hint">Due {fmtDateShort(String(g.deadline))}</span>
+                          <span className="field-hint num">Due {fmtDateShort(String(g.deadline))}</span>
                         </button>
                       ))}
                     </div>
@@ -805,7 +1337,10 @@ export function Layout() {
 
                   <div className="popover-foot">
                     <span className="field-hint">
-                      Backup: {settings.last_backup_at ? new Date(settings.last_backup_at).toLocaleDateString() : "Not configured"}
+                      Backup:{" "}
+                      {settings.last_backup_at
+                        ? new Date(settings.last_backup_at).toLocaleDateString()
+                        : "Not configured"}
                     </span>
                     <Button
                       size="sm"
@@ -815,7 +1350,7 @@ export function Layout() {
                         navigate({ to: "/reports" });
                       }}
                     >
-                      Open reports
+                      Reports
                     </Button>
                   </div>
                 </div>
@@ -827,30 +1362,25 @@ export function Layout() {
                 side="bottom"
                 align="end"
                 showClose
-                title={displayName}
-                description={displayMeta}
+                title="TNM — The New Me"
+                description={activeProvider ? `${activeProvider.name} · ${activeProvider.model}` : "Local-first workspace"}
                 trigger={
-                  <button type="button" className="avatar-btn" aria-label="Account and AI status">
-                    <Avatar
-                      initials={avatarInitials}
-                      size="xs"
-                      status={activeProvider ? "online" : undefined}
-                      className="avatar"
-                    />
+                  <button type="button" className="avatar-btn" aria-label="Workspace and AI status">
+                    NM
                   </button>
                 }
               >
                 <div className="popover-stack">
                   <div className="popover-status-row">
-                    <span className={`chip ${activeProvider ? "chip-success" : "chip-neutral"}`}>
+                    <span className={`chip ${activeProvider ? "chip-green" : "chip-neutral"}`}>
                       {activeProvider ? activeProvider.name : "AI not connected"}
                     </span>
-                    {activeProvider && <span className="field-hint">{activeProvider.model}</span>}
+                    {activeProvider && <span className="field-hint num">{activeProvider.model}</span>}
                   </div>
                   <div className="popover-ai-summary">
                     <div className="popover-ai-row">
                       <span className="field-hint">Today's AI usage</span>
-                      <strong style={{ fontSize: 12 }}>
+                      <strong className="num" style={{ fontSize: 12 }}>
                         {(aiUsage?.today.total_tokens ?? 0).toLocaleString()} tok ·{" "}
                         {aiUsage?.today.requests ?? 0} calls
                       </strong>
@@ -874,64 +1404,47 @@ export function Layout() {
                       className="btn-block"
                       onClick={() => {
                         setAcctOpen(false);
-                        navigate({
-                          to: "/settings",
-                          search: { section: "ai-providers" },
-                        });
+                        navigate({ to: "/settings", search: { section: "ai-providers" } });
                       }}
                     >
-                      <Icon name="sliders" size={14} /> AI &amp; Voice Settings
+                      <Icon name="sliders" size={14} /> Settings &amp; Providers
                     </Button>
                   </div>
                 </div>
               </Popover>
-            </>
-          }
-        />
-        <ScrollArea className="content" regionRef={contentRef}>
-          <Outlet />
-        </ScrollArea>
-      </main>
-      <TimerBar />
-    </div>
-  );
-}
 
-function elapsed(startUtc: string) {
-  const ms = Date.now() - new Date(startUtc).getTime();
-  const s = Math.max(0, Math.floor(ms / 1000));
-  return `${String(Math.floor(s / 3600)).padStart(2, "0")}:${String(Math.floor((s % 3600) / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
-}
+              <span className="tb-divider" aria-hidden="true" />
+              <button
+                type="button"
+                className={`tb-icon-btn${!railCollapsed ? " is-active" : ""}`}
+                aria-label={railCollapsed ? "Show right panel" : "Hide right panel"}
+                title={railCollapsed ? "Show right panel" : "Hide right panel"}
+                onClick={() => setRailCollapsed((c) => !c)}
+              >
+                <Icon name="panelLeft" size={15} style={{ transform: "scaleX(-1)" }} />
+              </button>
+              <WindowControls />
+            </div>
+          </div>
+        </header>
 
-export function useRunning() {
-  const { data: entries = [] } = useTimeEntries();
-  const { data: tasks = [] } = useTasks();
-  const running = entries.find((e) => e.end_utc == null);
-  return {
-    running,
-    task: running ? tasks.find((t) => Number(t.id) === Number(running.task_id)) : undefined,
-  };
-}
-
-export function TimerBar() {
-  const { running, task } = useRunning();
-  const { stop } = useTimer();
-  const [, setNow] = useState(Date.now());
-  useEffect(() => {
-    if (!running) return;
-    const t = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(t);
-  }, [running]);
-  if (!running) return null;
-  return (
-    <div className="timer-bar" role="status" aria-live="polite">
-      <Icon name="timer" size={18} />
-      <span className="timer-bar-title">{task ? String(task.title) : "Timer running"}</span>
-      <strong>{elapsed(String(running.start_utc))}</strong>
-      <Button size="sm" variant="secondary" onClick={() => stop.mutate()}>
-        <Icon name="square" size={13} /> Stop
-      </Button>
-    </div>
+        <div className="app-body">
+          {!sidebarCollapsed && (
+            <aside className="sidebar" aria-label="Main navigation">
+              <nav className="sidebar-nav">
+                {NAV.map((item) => navItem(item.to, item.label, item.icon))}
+              </nav>
+              <div className="sidebar-footer">
+                {navItem("/settings", "Settings", "settings")}
+              </div>
+            </aside>
+          )}
+          <main className="main-host">
+            <Outlet />
+          </main>
+        </div>
+      </div>
+    </RightRailContext.Provider>
   );
 }
 
@@ -946,7 +1459,7 @@ export function useFirstRunRedirect() {
   }, [settings, navigate, location.pathname]);
 }
 
-/* ------------------------------------------------------------------ tasks */
+/* ------------------------------------------------------------------- Tasks */
 
 export function taskMinutes(taskId: number, entries: Row[]) {
   return entries
@@ -972,6 +1485,7 @@ export function TaskRow({
   const { toast } = useToast();
   const { running } = useRunning();
   const goal = goals.find((g) => Number(g.id) === Number(task.goal_id));
+  const theme = themes.find((th) => Number(th.id) === Number(task.theme_id));
   const mins = taskMinutes(Number(task.id), entries);
   const isRunning = Boolean(running && Number(running.task_id) === Number(task.id));
   const done = task.status === "done";
@@ -995,33 +1509,39 @@ export function TaskRow({
     );
   };
 
+  const metaParts: string[] = [
+    theme ? String(theme.name) : "Unaligned",
+    ...(goal ? [String(goal.title)] : []),
+    ...(priority === "high" && !done ? ["High"] : []),
+    ...(overdue
+      ? [`Due ${fmtDateShort(String(task.planned_date))}`]
+      : String(task.planned_date) !== today
+        ? [fmtDateShort(String(task.planned_date))]
+        : []),
+    ...(est > 0 ? [`Est ${fmtHours(est)}`] : []),
+  ];
+
   return (
-    <div className={`row-item${isRunning ? " row-item--running" : ""}`}>
+    <div className={`row-item${isRunning ? " is-running" : ""}`}>
       <Checkbox
         checked={done}
         label={done ? "Mark not done" : "Mark done"}
         onChange={toggleDone}
       />
       <button type="button" className="item-main" onClick={() => onEdit?.(task)}>
-        <span className={`item-title ${done ? "done" : ""}`}>
+        <span className={`item-title${done ? " is-done" : ""}`}>
           {String(task.title)}
-          {hasNotes && <Icon name="fileText" size={13} className="note-dot" />}
+          {hasNotes && <Icon name="fileText" size={12} className="note-dot" />}
         </span>
         <span className="item-meta">
-          <ThemeChip themeId={task.theme_id as number | null} themes={themes} />
-          {priority === "high" && !done && <StateChip status="high" label="High" />}
-          <span className="text">{goal ? String(goal.title) : "No goal"}</span>
-          <span className="text">
-            {overdue
-              ? `Due ${fmtDateShort(String(task.planned_date))}`
-              : String(task.planned_date) === today
-                ? "Today"
-                : fmtDateShort(String(task.planned_date))}
-          </span>
-          {est > 0 && <span className="text">Est {fmtHours(est)}</span>}
-          <Tag size="sm" color={done ? "green" : overdue ? "red" : "neutral"} className="chip">
-            {done ? "Done" : overdue ? "Overdue" : "Planned"}
-          </Tag>
+          <span
+            className="theme-dot"
+            style={{
+              background: theme ? String(theme.color || "var(--accent)") : "var(--border-strong)",
+              opacity: done ? 0.5 : 1,
+            }}
+          />
+          <span className="item-meta-text">{metaParts.join(" · ")}</span>
         </span>
       </button>
       {overdue && (
@@ -1029,16 +1549,15 @@ export function TaskRow({
           variant="ghost"
           size="sm"
           className="row-reschedule"
-          title="Reschedule to today"
+          title="Move to today"
           onClick={moveToday}
         >
           Today
         </Button>
       )}
       {!done && (
-        <Button
-          variant={isRunning ? "danger" : "ghost"}
-          size="sm"
+        <button
+          type="button"
           className={`row-play${isRunning ? " is-running" : ""}`}
           aria-label={isRunning ? "Stop timer" : "Start timer"}
           title={isRunning ? "Stop timer" : "Start timer"}
@@ -1048,10 +1567,12 @@ export function TaskRow({
             else start.mutate(Number(task.id));
           }}
         >
-          <Icon name={isRunning ? "square" : "play"} size={isRunning ? 13 : 16} />
-        </Button>
+          <Icon name={isRunning ? "square" : "play"} size={isRunning ? 11 : 13} weight={isRunning ? "fill" : "regular"} />
+        </button>
       )}
-      <span className="item-figure">{mins > 0 ? fmtHours(mins) : "—"}</span>
+      <span className={`item-figure num${isRunning ? " is-running" : ""}`}>
+        {isRunning ? elapsed(String(running!.start_utc)) : mins > 0 ? fmtHours(mins) : "—"}
+      </span>
     </div>
   );
 }
@@ -1077,7 +1598,6 @@ export function QuickTask({
   const [themeId, setThemeId] = useState("");
   const [goalId, setGoalId] = useState(defaultGoalId ?? "");
 
-  // Keep a valid theme selected whenever themes load or change.
   useEffect(() => {
     if (themes.length === 0) {
       setThemeId("");
@@ -1129,50 +1649,55 @@ export function QuickTask({
   const activeGoals = goals.filter((g) => g.status !== "done" || String(g.id) === goalId);
 
   return (
-    <div className={compact ? "command-compact" : "command"}>
-      <form className="command-form" onSubmit={handleSubmit}>
-        <HaloInput
-          ref={inputRef}
-          classNames={{ root: "quick-title" }}
-          placeholder={themes.length === 0 ? "Create a theme on Goals first…" : "Add a task and press Enter"}
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          disabled={themes.length === 0}
-        />
+    <form className={compact ? "quick-bar is-compact" : "quick-bar"} onSubmit={handleSubmit}>
+      <Icon name="plus" size={15} className="quick-bar-icon" />
+      <input
+        ref={inputRef}
+        type="text"
+        className="quick-bar-input"
+        placeholder={
+          themes.length === 0
+            ? "Create a theme on Goals first…"
+            : "Add a task for today and press Enter…"
+        }
+        value={title}
+        onChange={(e) => setTitle(e.target.value)}
+        disabled={themes.length === 0}
+      />
+      <SelectField
+        className="quick-bar-select"
+        value={themeId}
+        onChange={setThemeId}
+        placeholder="Theme"
+        ariaLabel="Theme"
+        options={themes.map((t) => ({ value: String(t.id), label: String(t.name) }))}
+      />
+      {!defaultGoalId && (
         <SelectField
-          className="theme-select"
-          value={themeId}
-          onChange={setThemeId}
-          placeholder="Theme"
-          ariaLabel="Theme"
-          options={themes.map((t) => ({ value: String(t.id), label: String(t.name) }))}
+          className="quick-bar-select"
+          value={goalId}
+          onChange={handleGoalChange}
+          placeholder="No goal"
+          ariaLabel="Goal"
+          options={[
+            { value: "", label: "No goal" },
+            ...activeGoals.map((g) => ({ value: String(g.id), label: String(g.title) })),
+          ]}
         />
-        {!defaultGoalId && (
-          <SelectField
-            className="theme-select"
-            value={goalId}
-            onChange={handleGoalChange}
-            placeholder="No goal"
-            ariaLabel="Goal"
-            options={[
-              { value: "", label: "No goal" },
-              ...activeGoals.map((g) => ({ value: String(g.id), label: String(g.title) })),
-            ]}
-          />
-        )}
-        <Button
-          variant="primary"
-          type="submit"
-          disabled={!title.trim() || themes.length === 0 || taskMut.insert.isPending}
-        >
-          <Icon name="plus" size={16} /> Add
-        </Button>
-      </form>
-    </div>
+      )}
+      <Button
+        variant="primary"
+        size="sm"
+        type="submit"
+        disabled={!title.trim() || themes.length === 0 || taskMut.insert.isPending}
+      >
+        Add
+      </Button>
+    </form>
   );
 }
 
-/* -------------------------------------------------------------- time edit */
+/* ------------------------------------------------------------------ Modal */
 
 const toLocalInput = (iso: string) => {
   const d = new Date(iso);
@@ -1193,36 +1718,43 @@ export function Modal({
   children: ReactNode;
   footer?: ReactNode;
 }) {
-  return (
-    <HaloModal
-      open
-      onClose={onClose}
-      title={
-        <>
-          {label && <span className="modal-label">{label}</span>}
-          <span className="modal-title">{title}</span>
-        </>
-      }
-      icon={false}
-      showClose
-      layout="horizontal"
-      actions={footer}
-      className="modal-card"
-      classNames={{
-        overlay: "modal-overlay",
-        header: "modal-header",
-        title: "modal-title-holder",
-        content: "modal-body",
-        actions: "modal-actions",
-        close: "modal-close",
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  return createPortal(
+    <div
+      className="modal-overlay"
+      role="presentation"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) onClose();
       }}
     >
-      <ScrollArea className="modal-scroll">
-        <div className="modal-scroll-inner">{children}</div>
-      </ScrollArea>
-    </HaloModal>
+      <div className="modal-card" role="dialog" aria-modal="true" aria-label={title}>
+        <div className="modal-header">
+          <div className="modal-title-holder">
+            {label && <span className="modal-label">{label}</span>}
+            <h2 className="modal-title">{title}</h2>
+          </div>
+          <button type="button" className="icon-btn" aria-label="Close modal" onClick={onClose}>
+            <Icon name="x" size={14} />
+          </button>
+        </div>
+        <ScrollArea className="modal-scroll">
+          <div className="modal-body">{children}</div>
+        </ScrollArea>
+        {footer && <div className="modal-actions">{footer}</div>}
+      </div>
+    </div>,
+    document.body,
   );
 }
+
+/* --------------------------------------------------------------- Time Edit */
 
 export function EditTime({ entry, onClose }: { entry: Row; onClose: () => void }) {
   const mut = useTimeMut();
@@ -1312,8 +1844,6 @@ export function EditTime({ entry, onClose }: { entry: Row; onClose: () => void }
   );
 }
 
-/* --------------------------------------------------------------- time list */
-
 export function TimeToday({
   entries,
   tasks,
@@ -1327,38 +1857,60 @@ export function TimeToday({
     .filter((e) => localDay(String(e.start_utc)) === todayLocal())
     .sort((a, b) => String(b.start_utc).localeCompare(String(a.start_utc)));
   const total = list.reduce((s, e) => s + entryMinutes(e), 0);
+
   return (
-    <Card>
-      <div className="card-head plain">
-        <Icon name="clock" size={18} className="icon-muted" />
-        <span className="card-title">Time today</span>
-        <span className="spacer" />
-        <span className="count">{fmtHours(total)}</span>
+    <div className="rail-section">
+      <div className="rail-section-head">
+        <span className="eyebrow">TIME TODAY</span>
+        <span className="rail-fig num">{fmtHours(total)}</span>
       </div>
-      <div className="card-body tight">
-        {list.length === 0 && (
-          <div className="field-hint">No time tracked yet. Start a timer from any task.</div>
-        )}
-        {list.map((e) => {
-          const task = tasks.find((t) => Number(t.id) === Number(e.task_id));
-          return (
-            <div className="snapshot" key={e.id}>
-              <span className="meta">
-                {task ? String(task.title) : "Task"} · {fmtHours(entryMinutes(e))}
-                {!e.end_utc && " · running"}
-              </span>
-              <Button variant="ghost" size="sm" aria-label="Edit time" onClick={() => onEdit(e)}>
-                <Icon name="edit" size={14} />
-              </Button>
-            </div>
-          );
-        })}
-      </div>
-    </Card>
+      {list.length === 0 ? (
+        <div className="field-hint">No time tracked yet. Start a timer from any task.</div>
+      ) : (
+        <div className="rail-list">
+          {list.map((e) => {
+            const task = tasks.find((t) => Number(t.id) === Number(e.task_id));
+            const live = !e.end_utc;
+            const startStr = new Date(String(e.start_utc)).toLocaleTimeString(undefined, {
+              hour: "2-digit",
+              minute: "2-digit",
+              hour12: false,
+            });
+            const endStr = e.end_utc
+              ? new Date(String(e.end_utc)).toLocaleTimeString(undefined, {
+                  hour: "2-digit",
+                  minute: "2-digit",
+                  hour12: false,
+                })
+              : "now";
+            return (
+              <button
+                key={e.id}
+                type="button"
+                className="session-row"
+                onClick={() => onEdit(e)}
+              >
+                <div className="session-copy">
+                  <span className={`session-title${live ? " is-live" : ""}`}>
+                    {task ? String(task.title) : "Task"}
+                  </span>
+                  <span className="session-range num">
+                    {startStr} – {endStr}
+                  </span>
+                </div>
+                <span className={`session-dur num${live ? " is-live" : ""}`}>
+                  {fmtHours(entryMinutes(e))}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
   );
 }
 
-/* -------------------------------------------------------------- task edit */
+/* --------------------------------------------------------------- Task Edit */
 
 export function TaskEdit({ task, onClose }: { task: Row; onClose: () => void }) {
   const { data: themes = [] } = useThemes();
@@ -1436,7 +1988,7 @@ export function TaskEdit({ task, onClose }: { task: Row; onClose: () => void }) 
         footer={
           <>
             <Button variant="danger" onClick={() => setConfirmDelete(true)}>
-              <Icon name="trash" size={15} /> Delete
+              <Icon name="trash" size={14} /> Delete
             </Button>
             <span className="spacer" />
             <Button variant="secondary" onClick={onClose}>
@@ -1453,10 +2005,10 @@ export function TaskEdit({ task, onClose }: { task: Row; onClose: () => void }) 
             e.preventDefault();
             save();
           }}
-          className="modal-scroll-inner"
+          className="modal-stack"
         >
           <Field label="Title">
-            <HaloInput value={title} onChange={(e) => setTitle(e.target.value)} />
+            <Input value={title} onChange={(e) => setTitle(e.target.value)} />
           </Field>
 
           <Field label="Notes">
@@ -1529,7 +2081,7 @@ export function TaskEdit({ task, onClose }: { task: Row; onClose: () => void }) 
               />
             </Field>
             <Field label="Estimate (minutes)">
-              <HaloInput
+              <Input
                 inputMode="numeric"
                 placeholder="e.g. 45"
                 value={estimate}
@@ -1541,7 +2093,7 @@ export function TaskEdit({ task, onClose }: { task: Row; onClose: () => void }) 
           <div className="field">
             <span className="field-label">Time tracked</span>
             <div className="time-chips">
-              <Tag size="sm" color="neutral" className="chip">
+              <Tag color="neutral" className="num">
                 {fmtHours(total)}
               </Tag>
               <Button size="sm" variant="secondary" onClick={() => addMinutes(15)}>
@@ -1555,7 +2107,7 @@ export function TaskEdit({ task, onClose }: { task: Row; onClose: () => void }) 
               </Button>
               <div style={{ display: "inline-flex", gap: 6, alignItems: "center" }}>
                 <div style={{ width: 82 }}>
-                  <HaloInput
+                  <Input
                     inputMode="numeric"
                     placeholder="mins"
                     value={customMins}
@@ -1584,7 +2136,7 @@ export function TaskEdit({ task, onClose }: { task: Row; onClose: () => void }) 
             <div>
               {mine.map((e) => (
                 <div className="snapshot" key={e.id}>
-                  <span className="meta">
+                  <span className="meta num">
                     {fmtDateShort(localDay(String(e.start_utc)))} ·{" "}
                     {toLocalInput(String(e.start_utc)).slice(11)} →{" "}
                     {e.end_utc ? toLocalInput(String(e.end_utc)).slice(11) : "running"} ·{" "}
@@ -1614,7 +2166,6 @@ export function TaskEdit({ task, onClose }: { task: Row; onClose: () => void }) 
           {confirmDelete && (
             <Alert
               type="warning"
-              variant="soft"
               title="Delete this task?"
               description={
                 mine.length > 0
@@ -1640,7 +2191,7 @@ export function TaskEdit({ task, onClose }: { task: Row; onClose: () => void }) 
   );
 }
 
-/* -------------------------------------------------------------- goal form */
+/* --------------------------------------------------------------- Goal Form */
 
 export function GoalForm({
   goal,
@@ -1703,11 +2254,11 @@ export function GoalForm({
       onClose={onClose}
       footer={
         <>
-          <Button variant="primary" disabled={!title.trim() || !themeId} onClick={submit}>
-            {isEdit ? "Save changes" : "Create goal"}
-          </Button>
           <Button variant="ghost" onClick={onClose}>
             Cancel
+          </Button>
+          <Button variant="primary" disabled={!title.trim() || !themeId} onClick={submit}>
+            {isEdit ? "Save changes" : "Create goal"}
           </Button>
         </>
       }
@@ -1717,10 +2268,10 @@ export function GoalForm({
           e.preventDefault();
           submit();
         }}
-        className="modal-scroll-inner"
+        className="modal-stack"
       >
         <Field label="Title">
-          <HaloInput
+          <Input
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             placeholder="Ship the redesign"
@@ -1790,16 +2341,57 @@ export function GoalForm({
   );
 }
 
-/* ------------------------------------------------------------------- misc */
+/* ------------------------------------------------------------------- Tabs */
 
-export function Page({ title, children }: { title: string; children: ReactNode }) {
+const TabsCtx = createContext<{ value: string; onChange: (v: string) => void }>({
+  value: "",
+  onChange: () => {},
+});
+
+function Tabs({
+  selectedKey,
+  onSelectionChange,
+  children,
+}: {
+  selectedKey: string;
+  onSelectionChange: (k: string) => void;
+  children: ReactNode;
+}) {
   return (
-    <section className="page">
-      <PageHead title={title} />
-      {children}
-    </section>
+    <TabsCtx.Provider value={{ value: selectedKey, onChange: onSelectionChange }}>
+      <div className="tnm-tabs">{children}</div>
+    </TabsCtx.Provider>
   );
 }
 
-export { Alert };
+function TabList({ children }: { children: ReactNode }) {
+  return (
+    <div className="tnm-tab-list" role="tablist">
+      {children}
+    </div>
+  );
+}
+
+function Tab({ id, children }: { id: string; children: ReactNode }) {
+  const { value, onChange } = useContext(TabsCtx);
+  const active = value === id;
+  return (
+    <button
+      type="button"
+      role="tab"
+      aria-selected={active}
+      className={`tnm-tab${active ? " is-active" : ""}`}
+      onClick={() => onChange(id)}
+    >
+      {children}
+    </button>
+  );
+}
+
+function TabPanel({ id, children }: { id: string; children: ReactNode }) {
+  const { value } = useContext(TabsCtx);
+  if (value !== id) return null;
+  return <div className="tnm-tab-panel">{children}</div>;
+}
+
 export const TabsWrap = { Tabs, TabList, Tab, TabPanel };

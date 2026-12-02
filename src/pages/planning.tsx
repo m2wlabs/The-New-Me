@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { SegmentedControl, useToast } from "@halo-ds/react";
 import { addDays, localDayOfIso, mondayOf, todayLocal, type Row } from "../lib/api";
 import ScrollArea from "../components/ScrollArea";
 import {
@@ -20,12 +19,10 @@ import {
   useThemeMut,
   useThemes,
   useTimeEntries,
-  useTimer,
 } from "../lib/hooks";
 import {
   Alert,
   Button,
-  Card,
   Checkbox,
   EditTime,
   GoalForm,
@@ -34,28 +31,28 @@ import {
   Modal,
   Money,
   PageHead,
+  PageShell,
   Progress,
   QuickTask,
+  RailHeader,
+  SegmentedControl,
   SelectField,
   StateChip,
-  TabsWrap,
   TaskEdit,
   TaskRow,
   ThemeChip,
   TimeToday,
   currentMonth,
-  entryMinutes,
   fmtDateLong,
   fmtDateShort,
   fmtHours,
   fmtMonth,
-  localDay,
   shiftMonth,
   taskMinutes,
-  useRunning,
+  useToast,
 } from "../components/ui";
 
-const SWATCHES = ["#5749F4", "#A1E5A1", "#FFD9B2", "#C9D6F0", "#F7C9DC", "#D9D9DB", "#F59E0B", "#14B8A6"];
+const SWATCHES = ["#D95D39", "#2A8C68", "#C67D1E", "#5B6B7C", "#C4322B", "#6C47B8"];
 
 function greetingTime(minutes: number) {
   const h = Math.floor(minutes / 60);
@@ -63,88 +60,7 @@ function greetingTime(minutes: number) {
   return `${h}h ${String(m).padStart(2, "0")}m`;
 }
 
-function useClock(active: boolean) {
-  const [, setTick] = useState(0);
-  useEffect(() => {
-    if (!active) return;
-    const id = setInterval(() => setTick((t) => t + 1), 1000);
-    return () => clearInterval(id);
-  }, [active]);
-}
-
-function elapsedLabel(startUtc: string) {
-  const s = Math.max(0, Math.floor((Date.now() - new Date(startUtc).getTime()) / 1000));
-  return `${String(Math.floor(s / 3600)).padStart(2, "0")}:${String(Math.floor((s % 3600) / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
-}
-
-function TimerCard({
-  nextTask,
-  onEdit,
-}: {
-  nextTask?: Row;
-  onEdit: (t: Row) => void;
-}) {
-  const { running, task } = useRunning();
-  useClock(Boolean(running));
-  const { data: themes = [] } = useThemes();
-  const { start, stop } = useTimer();
-  return (
-    <Card>
-      <div className="card-head plain">
-        <Icon
-          name="timer"
-          size={18}
-          style={{ color: running ? "var(--destructive)" : "var(--muted-foreground)" }}
-        />
-        <span className="card-title">Running timer</span>
-      </div>
-      <div className="card-body pad">
-        {running ? (
-          <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-            <div style={{ display: "flex", alignItems: "flex-end", gap: 10, flexWrap: "wrap" }}>
-              <span className="timer-value">{elapsedLabel(String(running.start_utc))}</span>
-              <span className="timer-caption">{task ? String(task.title) : "Task"}</span>
-            </div>
-            {task && <ThemeChip themeId={task.theme_id as number | null} themes={themes} />}
-            <div style={{ display: "flex", gap: 10 }}>
-              <Button variant="danger" className="grow" onClick={() => stop.mutate()}>
-                <Icon name="square" size={14} /> Stop
-              </Button>
-              <Button
-                variant="secondary"
-                className="grow"
-                disabled={!task}
-                onClick={() => task && onEdit(task)}
-              >
-                <Icon name="edit" size={14} /> Open
-              </Button>
-            </div>
-          </div>
-        ) : (
-          <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-            <span className="timer-value" style={{ color: "var(--muted-foreground)" }}>
-              00:00:00
-            </span>
-            <span className="field-hint">
-              Start a timer from any task. It keeps running if you close the app.
-            </span>
-            {nextTask && (
-              <Button
-                size="sm"
-                variant="secondary"
-                onClick={() => start.mutate(Number(nextTask.id))}
-              >
-                <Icon name="play" size={13} /> Start "{String(nextTask.title).slice(0, 26)}"
-              </Button>
-            )}
-          </div>
-        )}
-      </div>
-    </Card>
-  );
-}
-
-/* ----------------------------------------------------------- Today Page */
+/* --------------------------------------------------------------- Today Page */
 
 export function TodayPage() {
   const { data: tasks = [] } = useTasks();
@@ -154,7 +70,6 @@ export function TodayPage() {
   const { data: money = [] } = useMoney();
   const { data: settings = {} } = useSettings();
   const rescheduleOverdue = useRescheduleOverdue();
-  const { openAi } = useAiDrawer();
   const navigate = useNavigate();
 
   const [editing, setEditing] = useState<Row | null>(null);
@@ -184,9 +99,18 @@ export function TodayPage() {
   const overdue = overdueAll.filter(matchesFilter);
 
   const trackedToday = entries
-    .filter((e) => localDay(String(e.start_utc)) === today)
-    .reduce((s, e) => s + entryMinutes(e), 0);
+    .filter((e) => {
+      const d = new Date(String(e.start_utc));
+      const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      return day === today;
+    })
+    .reduce((s, e) => {
+      const end = e.end_utc ? new Date(String(e.end_utc)).getTime() : Date.now();
+      return s + Math.max(0, (end - new Date(String(e.start_utc)).getTime()) / 60000);
+    }, 0);
+
   const donePct = todaysAll.length ? Math.round((completedAll.length / todaysAll.length) * 100) : 0;
+  const remainingCount = todaysAll.length - completedAll.length;
   const tomorrowCount = tasks.filter(
     (t) => String(t.planned_date) === addDays(today, 1) && t.status !== "done",
   ).length;
@@ -202,31 +126,118 @@ export function TodayPage() {
   const detailGoal = detailGoalId ? goals.find((g) => Number(g.id) === detailGoalId) ?? null : null;
   const openTask = (t: Row) => setEditing(t);
 
+  const rail = (
+    <>
+      <RailHeader title="DAY OVERVIEW" />
+
+      <div className="rail-section">
+        <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
+          <span className="hero-figure num">{donePct}%</span>
+          <span className="hero-caption">of today's plan done</span>
+        </div>
+        <Progress value={donePct} success={donePct === 100 && todaysAll.length > 0} />
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", fontSize: 11.5 }}>
+          <span className="num" style={{ color: "var(--text-muted)" }}>
+            {completedAll.length} completed · {remainingCount} remaining
+          </span>
+          {overdueAll.length > 0 && (
+            <span className="num" style={{ color: "var(--danger)", fontWeight: 500 }}>
+              {overdueAll.length} overdue
+            </span>
+          )}
+        </div>
+      </div>
+
+      <div className="rail-section">
+        <div className="rail-section-head">
+          <span className="eyebrow">ACTIVE GOALS</span>
+          <button type="button" className="rail-link" onClick={() => navigate({ to: "/goals" })}>
+            All <Icon name="arrowRight" size={11} />
+          </button>
+        </div>
+        {goals.length === 0 ? (
+          <div className="field-hint">No goals yet. Add one on Goals.</div>
+        ) : (
+          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+            {goals.slice(0, 4).map((g) => {
+              const linked = tasks.filter((t) => Number(t.goal_id) === Number(g.id));
+              const done = linked.filter((t) => t.status === "done").length;
+              const pct = linked.length ? Math.round((done / linked.length) * 100) : g.status === "done" ? 100 : 0;
+              const mins = linked.reduce((s, t) => s + taskMinutes(Number(t.id), entries), 0);
+              const th = themes.find((x) => Number(x.id) === Number(g.theme_id));
+              const thColor = String(th?.color || "var(--accent)");
+              return (
+                <button
+                  key={g.id}
+                  type="button"
+                  className="rail-goal-row"
+                  onClick={() => setDetailGoalId(Number(g.id))}
+                >
+                  <div className="rail-goal-top">
+                    <span className="theme-dot" style={{ background: thColor }} />
+                    <span className="rail-goal-title">{String(g.title)}</span>
+                    <span className="field-hint num">{mins ? fmtHours(mins) : "—"}</span>
+                  </div>
+                  <Progress value={pct} color={thColor} success={g.status === "done"} />
+                  <span className="rail-goal-sub num">
+                    {done} of {linked.length} tasks{g.deadline ? ` · Due ${fmtDateShort(String(g.deadline))}` : ""}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      <TimeToday entries={entries} tasks={tasks} onEdit={setEditingEntry} />
+
+      <div className="rail-footer">
+        <div className="tomorrow-strip">
+          <Icon name="calendar" size={14} style={{ color: "var(--text-secondary)" }} />
+          <div className="tomorrow-copy">
+            <strong>Tomorrow</strong>
+            <span className="num">
+              {tomorrowCount} {tomorrowCount === 1 ? "task" : "tasks"} planned
+            </span>
+          </div>
+          <button
+            type="button"
+            className="rail-link is-accent"
+            onClick={() => navigate({ to: "/goals", search: { tab: "tomorrow" } })}
+          >
+            Plan <Icon name="arrowRight" size={11} />
+          </button>
+        </div>
+
+        <div className="review-note">
+          <Icon name="bell" size={12} />
+          <span>
+            {reviewEnabled ? `Weekly review · Sundays ${reviewLabel}` : "Weekly review off"}
+          </span>
+        </div>
+      </div>
+    </>
+  );
+
   return (
-    <section className="page">
+    <PageShell rail={rail}>
       <PageHead
         title="Today"
         subtitle={fmtDateLong(today)}
-        stats={[
-          { label: "Planned", value: `${todaysAll.length} ${todaysAll.length === 1 ? "task" : "tasks"}` },
-          { label: "Completed", value: `${completedAll.length} of ${todaysAll.length}` },
-          { label: "Tracked", value: greetingTime(trackedToday) },
-        ]}
-        actions={
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() =>
-              openAi({
-                prompt:
-                  "Look at my tasks for today, any overdue items, and my active goals. Recommend the best focus order for today and suggest any concrete schedule tweaks.",
-                extraContext: `Current screen: Today (${today}). Overdue count: ${overdueAll.length}, Planned today: ${todaysAll.length - completedAll.length}.`,
-                autoSend: true,
-              })
-            }
-          >
-            <Icon name="sparkles" size={14} /> Plan with AI
-          </Button>
+        meta={
+          <>
+            <span className="num">
+              {completedAll.length} of {todaysAll.length} done
+            </span>
+            <span className="meta-sep">·</span>
+            <span className="num">{greetingTime(trackedToday)} tracked</span>
+            {overdueAll.length > 0 && (
+              <>
+                <span className="meta-sep">·</span>
+                <span className="meta-danger num">{overdueAll.length} overdue</span>
+              </>
+            )}
+          </>
         }
       />
 
@@ -234,21 +245,13 @@ export function TodayPage() {
 
       {(todaysAll.length > 0 || overdueAll.length > 0) && (
         <div className="filter-strip">
-          <div className="filter-search">
-            <Icon name="search" size={15} className="filter-search-icon" />
-            <Input
-              placeholder="Filter today's tasks…"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-          </div>
           <div className="filter-pills">
             <button
               type="button"
               className={`filter-pill${filterTheme === "all" ? " active" : ""}`}
               onClick={() => setFilterTheme("all")}
             >
-              All themes
+              All
             </button>
             {themes.map((t) => (
               <button
@@ -262,219 +265,106 @@ export function TodayPage() {
               </button>
             ))}
           </div>
+          <div className="filter-search">
+            <Icon name="search" size={13} className="filter-search-icon" />
+            <Input
+              placeholder="Filter tasks…"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </div>
         </div>
       )}
 
-      <div className="body-grid">
-        <div className="ledger">
-          <DailyNonNegotiables />
+      <DailyNonNegotiables />
 
-          {overdue.length > 0 && (
-            <Card>
-              <div className="card-head">
-                <span className="card-title">Overdue</span>
-                <span className="count">{overdue.length}</span>
-                <span className="spacer" />
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  disabled={rescheduleOverdue.isPending}
-                  onClick={() => rescheduleOverdue.mutate(today)}
-                >
-                  Move all to today
-                </Button>
-              </div>
-              <div className="card-body tight">
-                {overdue.map((t) => (
-                  <TaskRow
-                    key={t.id}
-                    task={t}
-                    themes={themes}
-                    goals={goals}
-                    entries={entries}
-                    onEdit={openTask}
-                  />
-                ))}
-              </div>
-            </Card>
-          )}
-
-          <Card>
-            <div className="card-head">
-              <span className="card-title">Planned for today</span>
-              <span className="count">{planned.length}</span>
-            </div>
-            <div className="card-body tight">
-              {planned.length === 0 ? (
-                <div className="empty empty-soft" style={{ marginBottom: 4 }}>
-                  <Icon name="calendarPlus" size={22} />
-                  <div className="empty-title">
-                    {todaysAll.length > 0 && completedAll.length === todaysAll.length
-                      ? "All tasks for today are done"
-                      : search || filterTheme !== "all"
-                        ? "No matching tasks"
-                        : "Nothing planned yet"}
-                  </div>
-                  <div>
-                    {search || filterTheme !== "all"
-                      ? "Try clearing your search or theme filter."
-                      : "Add a task above, or plan tomorrow tonight."}
-                  </div>
-                </div>
-              ) : (
-                planned.map((t) => (
-                  <TaskRow
-                    key={t.id}
-                    task={t}
-                    themes={themes}
-                    goals={goals}
-                    entries={entries}
-                    onEdit={openTask}
-                  />
-                ))
-              )}
-            </div>
-          </Card>
-
-          {completed.length > 0 && (
-            <Card>
-              <div className="card-head">
-                <span className="card-title">Completed</span>
-                <span className="count">{completed.length}</span>
-              </div>
-              <div className="card-body tight">
-                {completed.map((t) => (
-                  <TaskRow
-                    key={t.id}
-                    task={t}
-                    themes={themes}
-                    goals={goals}
-                    entries={entries}
-                    onEdit={openTask}
-                  />
-                ))}
-              </div>
-            </Card>
-          )}
-        </div>
-
-        <div className="rail">
-          <TimerCard nextTask={planned[0] ?? overdue[0]} onEdit={openTask} />
-
-          <Card>
-            <div className="card-body pad" style={{ display: "flex", alignItems: "center", gap: 10 }}>
-              <Icon
-                name="calendarPlus"
-                size={18}
-                className="icon-muted"
-                style={{ color: "var(--muted-foreground)" }}
+      {overdue.length > 0 && (
+        <div className="section-block">
+          <div className="section-head is-danger">
+            <span className="eyebrow">OVERDUE</span>
+            <span className="section-count">{overdue.length}</span>
+            <span className="spacer" />
+            <button
+              type="button"
+              className="section-link"
+              disabled={rescheduleOverdue.isPending}
+              onClick={() => rescheduleOverdue.mutate(today)}
+            >
+              Move all to today
+            </button>
+          </div>
+          <div className="hairline-list">
+            {overdue.map((t) => (
+              <TaskRow
+                key={t.id}
+                task={t}
+                themes={themes}
+                goals={goals}
+                entries={entries}
+                onEdit={openTask}
               />
-              <span style={{ flex: 1, fontSize: 13 }}>
-                {tomorrowCount} {tomorrowCount === 1 ? "task" : "tasks"} planned for tomorrow
-              </span>
-              <Button
-                size="sm"
-                variant="primary"
-                onClick={() => navigate({ to: "/goals", search: { tab: "tomorrow" } })}
-              >
-                Open
-              </Button>
-            </div>
-          </Card>
-
-          <Card>
-            <div className="card-head plain">
-              <Icon name="target" size={20} className="icon-muted" />
-              <span className="card-title">Today</span>
-            </div>
-            <div className="card-body pad" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-              <div style={{ display: "flex", alignItems: "flex-end", gap: 8 }}>
-                <span className="hero-figure">{donePct}%</span>
-                <span className="hero-caption">of the plan done</span>
-              </div>
-              <Progress value={donePct} success={donePct === 100 && todaysAll.length > 0} />
-              <div style={{ display: "flex", alignItems: "center", fontSize: 14, paddingTop: 2 }}>
-                <span style={{ color: "var(--muted-foreground)" }}>Overdue</span>
-                <span style={{ flex: 1 }} />
-                <span
-                  style={{
-                    color: overdueAll.length ? "var(--error-foreground)" : "var(--muted-foreground)",
-                    fontWeight: 600,
-                  }}
-                >
-                  {overdueAll.length}
-                </span>
-              </div>
-            </div>
-          </Card>
-
-          <Alert
-            type="information"
-            variant="soft"
-            title="Weekly review"
-            description={
-              reviewEnabled
-                ? `Sundays at ${reviewLabel}. Shown as an in-app banner.`
-                : "Off — enable it in Settings."
-            }
-          />
-
-          <Card>
-            <div className="card-head plain">
-              <Icon name="folder" size={20} className="icon-muted" />
-              <span className="card-title">Goals</span>
-              <span className="spacer" />
-              <Button size="sm" variant="ghost" onClick={() => navigate({ to: "/goals" })}>
-                All
-              </Button>
-            </div>
-            <div className="card-body tight">
-              {goals.length === 0 && (
-                <div className="field-hint">No goals yet. Add one on the Goals page.</div>
-              )}
-              {goals.slice(0, 4).map((g) => {
-                const linked = tasks.filter((t) => Number(t.goal_id) === Number(g.id));
-                const done = linked.filter((t) => t.status === "done").length;
-                const mins = linked.reduce((s, t) => s + taskMinutes(Number(t.id), entries), 0);
-                const st =
-                  g.status === "done"
-                    ? "Done"
-                    : linked.length && done === linked.length
-                      ? "Done"
-                      : "On track";
-                return (
-                  <button
-                    key={g.id}
-                    type="button"
-                    className="rail-goal-row"
-                    onClick={() => setDetailGoalId(Number(g.id))}
-                  >
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ fontSize: 14, fontWeight: 500 }}>{String(g.title)}</div>
-                      <div style={{ fontSize: 12, color: "var(--muted-foreground)", marginTop: 2 }}>
-                        {done}/{linked.length} {linked.length === 1 ? "task" : "tasks"}
-                      </div>
-                    </div>
-                    <StateChip status={st === "Done" ? "done" : "active"} label={st} />
-                    <span
-                      style={{
-                        fontSize: 13,
-                        color: "var(--muted-foreground)",
-                        width: 52,
-                        textAlign: "right",
-                      }}
-                    >
-                      {mins ? fmtHours(mins) : "—"}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </Card>
-
-          <TimeToday entries={entries} tasks={tasks} onEdit={setEditingEntry} />
+            ))}
+          </div>
         </div>
+      )}
+
+      <div className="section-block">
+        <div className="section-head">
+          <span className="eyebrow">PLANNED FOR TODAY</span>
+          <span className="section-count">{planned.length}</span>
+        </div>
+        {planned.length === 0 ? (
+          <div className="empty" style={{ borderTop: "1px solid var(--border-hairline)" }}>
+            <Icon name="calendarPlus" size={20} />
+            <div className="empty-title">
+              {todaysAll.length > 0 && completedAll.length === todaysAll.length
+                ? "All tasks for today are done"
+                : search || filterTheme !== "all"
+                  ? "No matching tasks"
+                  : "Nothing planned yet"}
+            </div>
+            <div>
+              {search || filterTheme !== "all"
+                ? "Try clearing your search or theme filter."
+                : "Add a task above, or plan tomorrow tonight."}
+            </div>
+          </div>
+        ) : (
+          <div className="hairline-list">
+            {planned.map((t) => (
+              <TaskRow
+                key={t.id}
+                task={t}
+                themes={themes}
+                goals={goals}
+                entries={entries}
+                onEdit={openTask}
+              />
+            ))}
+          </div>
+        )}
       </div>
+
+      {completed.length > 0 && (
+        <div className="section-block">
+          <div className="section-head">
+            <span className="eyebrow">COMPLETED</span>
+            <span className="section-count">{completed.length}</span>
+          </div>
+          <div className="hairline-list">
+            {completed.map((t) => (
+              <TaskRow
+                key={t.id}
+                task={t}
+                themes={themes}
+                goals={goals}
+                entries={entries}
+                onEdit={openTask}
+              />
+            ))}
+          </div>
+        </div>
+      )}
 
       {editing && <TaskEdit task={editing} onClose={() => setEditing(null)} />}
       {editingEntry && <EditTime entry={editingEntry} onClose={() => setEditingEntry(null)} />}
@@ -489,7 +379,7 @@ export function TodayPage() {
           onEditTask={setEditing}
         />
       )}
-    </section>
+    </PageShell>
   );
 }
 
@@ -513,11 +403,7 @@ function DailyNonNegotiables() {
       (a, b) =>
         Number(a.sort_order ?? 0) - Number(b.sort_order ?? 0) || Number(a.id) - Number(b.id),
     );
-  const doneIds = new Set(
-    logs
-      .filter((l) => l.date === today)
-      .map((l) => Number(l.routine_id)),
-  );
+  const doneIds = new Set(logs.filter((l) => l.date === today).map((l) => Number(l.routine_id)));
   const done = ordered.filter((r) => doneIds.has(Number(r.id))).length;
   const pct = ordered.length ? Math.round((done / ordered.length) * 100) : 0;
 
@@ -544,8 +430,7 @@ function DailyNonNegotiables() {
     for (let i = 0; i < 400; i++) {
       const set = byDate.get(cursor) ?? new Set<number>();
       const active = ordered.filter((r) => createdDay(r) <= cursor);
-      if (!active.length) break;
-      if (active.some((r) => !set.has(Number(r.id)))) break;
+      if (!active.length || active.some((r) => !set.has(Number(r.id)))) break;
       run++;
       cursor = addDays(cursor, -1);
     }
@@ -558,7 +443,7 @@ function DailyNonNegotiables() {
       await routineMut.insert.mutateAsync({
         title: title.trim(),
         time_of_day: timeOfDay,
-        color: "#5749F4",
+        color: "#D95D39",
         sort_order: Date.now(),
         active: 1,
         created_at: new Date().toISOString(),
@@ -572,58 +457,73 @@ function DailyNonNegotiables() {
   };
 
   return (
-    <Card className="today-routines">
-      <div className="card-head">
-        <span className="card-title">Daily Non-Negotiables</span>
-        <span className="count">
+    <div className="section-block">
+      <div className="section-head">
+        <span className="eyebrow">DAILY NON-NEGOTIABLES</span>
+        <span className="section-count">
           {done} / {ordered.length}
         </span>
         {streak > 0 && (
-          <span className="chip chip-orange">
-            <Icon name="flame" size={12} /> {streak}d streak
+          <span className="streak-badge num">
+            <Icon name="flame" size={11} weight="fill" /> {streak}d streak
           </span>
         )}
         <span className="spacer" />
-        <Button size="sm" variant="ghost" onClick={() => setAdding(true)}>
-          <Icon name="plus" size={13} /> Add
-        </Button>
-        <Button size="sm" variant="ghost" onClick={() => navigate({ to: "/routines" })}>
-          Heatmap <Icon name="arrowRight" size={13} />
-        </Button>
+        <button type="button" className="section-link" onClick={() => setAdding(true)}>
+          <Icon name="plus" size={12} /> Add
+        </button>
+        <button type="button" className="section-link" onClick={() => navigate({ to: "/routines" })}>
+          Heatmap <Icon name="arrowRight" size={12} />
+        </button>
       </div>
-      <div className="card-body tight">
-        <div className="routine-progress-wrap">
-          <Progress value={pct} slim success={pct === 100 && ordered.length > 0} />
+
+      <Progress value={pct} slim success={pct === 100 && ordered.length > 0} />
+
+      {ordered.length === 0 ? (
+        <div className="field-hint">
+          Add the 2–4 daily habits you want to protect no matter what.
         </div>
-        {ordered.length === 0 ? (
-          <div className="field-hint" style={{ padding: "8px 12px 12px" }}>
-            Add the 2–4 daily habits you want to protect no matter what.
-          </div>
-        ) : (
-          ordered.map((routine) => {
+      ) : (
+        <div className="habits-grid-2">
+          {ordered.map((routine) => {
             const isDone = doneIds.has(Number(routine.id));
             return (
-              <label className="routine-today-item today-routine-row" key={routine.id}>
+              <div
+                key={routine.id}
+                role="button"
+                tabIndex={0}
+                className={`habit-pill-card${isDone ? " is-done" : ""}`}
+                onClick={() => toggle.mutate({ routineId: Number(routine.id), date: today })}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    toggle.mutate({ routineId: Number(routine.id), date: today });
+                  }
+                }}
+              >
                 <Checkbox
                   checked={isDone}
                   onChange={() => toggle.mutate({ routineId: Number(routine.id), date: today })}
                   label={String(routine.title)}
                 />
-                <span className="routine-dot" style={{ background: String(routine.color) }} />
-                <span className={`routine-today-title${isDone ? " is-done" : ""}`}>
+                <span
+                  className="theme-dot"
+                  style={{ background: String(routine.color), opacity: isDone ? 0.45 : 1 }}
+                />
+                <span className={`habit-pill-title${isDone ? " is-done" : ""}`}>
                   {String(routine.title)}
                 </span>
                 {String(routine.time_of_day ?? "anytime") !== "anytime" && (
-                  <span className="chip chip-neutral">
+                  <span className="habit-pill-time">
                     {String(routine.time_of_day).charAt(0).toUpperCase() +
                       String(routine.time_of_day).slice(1)}
                   </span>
                 )}
-              </label>
+              </div>
             );
-          })
-        )}
-      </div>
+          })}
+        </div>
+      )}
 
       {adding && (
         <Modal
@@ -641,105 +541,39 @@ function DailyNonNegotiables() {
             </>
           }
         >
-          <div className="field">
-            <span className="field-label">Title</span>
-            <Input
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder="Morning walk, Read 20 minutes…"
-              autoFocus
-            />
+          <div className="modal-stack">
+            <div className="field">
+              <span className="field-label">Title</span>
+              <Input
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder="Morning walk, Read 20 minutes…"
+                autoFocus
+              />
+            </div>
+            <div className="field">
+              <span className="field-label">Time of day</span>
+              <SelectField
+                value={timeOfDay}
+                onChange={setTimeOfDay}
+                ariaLabel="Time of day"
+                options={[
+                  { value: "morning", label: "Morning" },
+                  { value: "afternoon", label: "Afternoon" },
+                  { value: "evening", label: "Evening" },
+                  { value: "anytime", label: "Anytime" },
+                ]}
+              />
+            </div>
+            {error && <div className="field-error">{error}</div>}
           </div>
-          <div className="field">
-            <span className="field-label">Time of day</span>
-            <SelectField
-              value={timeOfDay}
-              onChange={setTimeOfDay}
-              ariaLabel="Time of day"
-              options={[
-                { value: "morning", label: "Morning" },
-                { value: "afternoon", label: "Afternoon" },
-                { value: "evening", label: "Evening" },
-                { value: "anytime", label: "Anytime" },
-              ]}
-            />
-          </div>
-          {error && <div className="field-error">{error}</div>}
         </Modal>
       )}
-    </Card>
+    </div>
   );
 }
 
-/* ------------------------------------------------------------------ goals */
-
-function GoalCard({
-  goal,
-  tasks,
-  entries,
-  themes,
-  money,
-  onOpen,
-}: {
-  goal: Row;
-  tasks: Row[];
-  entries: Row[];
-  themes: Row[];
-  money: Row[];
-  onOpen: () => void;
-}) {
-  const linked = tasks.filter((t) => Number(t.goal_id) === Number(goal.id));
-  const done = linked.filter((t) => t.status === "done").length;
-  const pct = linked.length ? Math.round((done / linked.length) * 100) : goal.status === "done" ? 100 : 0;
-  const mins = linked.reduce((s, t) => s + taskMinutes(Number(t.id), entries), 0);
-  const spent = money
-    .filter(
-      (e) =>
-        e.direction === "out" &&
-        (Number(e.goal_id) === Number(goal.id) ||
-          (e.task_id && linked.some((t) => Number(t.id) === Number(e.task_id)))),
-    )
-    .reduce((s, e) => s + Number(e.amount_minor), 0);
-  const completed = goal.status === "done" || (linked.length > 0 && done === linked.length);
-  const overdue = !completed && goal.deadline && String(goal.deadline) < todayLocal();
-
-  return (
-    <Card className="goal-card" onClick={onOpen}>
-      <div className="goal-top">
-        <ThemeChip themeId={goal.theme_id as number | null} themes={themes} />
-        <span style={{ fontSize: 12, color: "var(--muted-foreground)", textTransform: "capitalize" }}>
-          {String(goal.horizon)}
-        </span>
-        <span className="status" style={overdue ? { color: "var(--destructive)", fontWeight: 600 } : undefined}>
-          {completed ? "Completed" : overdue ? "Past due" : "In progress"}
-        </span>
-      </div>
-      <div className="goal-title">{String(goal.title)}</div>
-      {goal.notes && String(goal.notes).trim() && (
-        <div className="goal-notes-preview">{String(goal.notes)}</div>
-      )}
-      <div className="goal-due">
-        <Icon name="calendar" size={14} />{" "}
-        {goal.deadline ? `Due ${fmtDateShort(String(goal.deadline))}` : "No deadline"}
-      </div>
-      <Progress value={pct} success={completed} />
-      <div className="goal-foot">
-        <span>
-          {done}/{linked.length} tasks
-        </span>
-        <span>{pct}%</span>
-      </div>
-      <div className="goal-foot">
-        <span className="metric">
-          <Icon name="clock" size={14} /> {mins ? fmtHours(mins) : "—"}
-        </span>
-        <span className="metric">
-          <Icon name="wallet" size={14} /> {spent ? <><Money minor={spent} /> spent</> : "—"}
-        </span>
-      </div>
-    </Card>
-  );
-}
+/* ------------------------------------------------------------------- Goals */
 
 export function GoalDetail({
   goal,
@@ -832,28 +666,32 @@ export function GoalDetail({
         </>
       }
     >
-      <div className="goal-top">
+      <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
         <ThemeChip themeId={goal.theme_id as number | null} themes={themes} />
-        <span style={{ fontSize: 13, color: "var(--muted-foreground)", textTransform: "capitalize" }}>
-          {String(goal.horizon)}
+        <span className="field-hint" style={{ textTransform: "capitalize" }}>
+          · {String(goal.horizon)}
         </span>
         {goal.deadline && (
-          <span style={{ fontSize: 13, color: "var(--muted-foreground)" }}>
-            · Due {fmtDateShort(String(goal.deadline))}
-          </span>
+          <span className="field-hint num">· Due {fmtDateShort(String(goal.deadline))}</span>
         )}
-        <span className="status">{isDone ? "Completed" : "In progress"}</span>
+        <span className="spacer" />
+        <StateChip status={isDone ? "done" : "active"} label={isDone ? "Completed" : "In progress"} />
       </div>
 
       {goal.notes && String(goal.notes).trim() && (
-        <div className="goal-detail-notes">{String(goal.notes)}</div>
+        <div className="field-hint" style={{ color: "var(--text-secondary)", lineHeight: 1.5 }}>
+          {String(goal.notes)}
+        </div>
       )}
 
       <div style={{ display: "flex", gap: 20, fontSize: 13, flexWrap: "wrap" }}>
-        <span>
-          <strong>{done}/{linked.length}</strong> tasks done
+        <span className="num">
+          <strong>
+            {done}/{linked.length}
+          </strong>{" "}
+          tasks done
         </span>
-        <span>
+        <span className="num">
           <strong>{mins ? fmtHours(mins) : "0m"}</strong> tracked
         </span>
         <span>
@@ -875,7 +713,7 @@ export function GoalDetail({
           Linked tasks ({linked.length})
         </div>
         {linked.length === 0 && (
-          <div className="field-hint">No tasks linked yet. Add one above or use AI breakdown.</div>
+          <div className="field-hint">No tasks linked yet. Add one above or ask TNM AI.</div>
         )}
         {linked.map((t) => {
           const tDone = t.status === "done";
@@ -912,7 +750,6 @@ export function GoalDetail({
       {confirmDelete && (
         <Alert
           type="warning"
-          variant="soft"
           title="Delete this goal?"
           description="Linked tasks and money entries stay intact, just unlinked from this goal."
           actions={
@@ -931,7 +768,7 @@ export function GoalDetail({
   );
 }
 
-/* --------------------------------------------------------- Theme Manager */
+/* ------------------------------------------------------------ Theme Manager */
 
 function ThemeManager() {
   const { data: themes = [] } = useThemes();
@@ -944,11 +781,9 @@ function ThemeManager() {
   const [openAdd, setOpenAdd] = useState(false);
   const [name, setName] = useState("");
   const [color, setColor] = useState(SWATCHES[0]);
-
   const [editing, setEditing] = useState<Row | null>(null);
   const [editName, setEditName] = useState("");
   const [editColor, setEditColor] = useState(SWATCHES[0]);
-
   const [deleting, setDeleting] = useState<Row | null>(null);
   const [reassignId, setReassignId] = useState("");
 
@@ -1008,10 +843,10 @@ function ThemeManager() {
     : [];
 
   return (
-    <Card>
-      <div className="card-head plain">
-        <Icon name="palette" size={18} className="icon-muted" />
-        <span className="card-title">Themes</span>
+    <div className="section-block">
+      <div className="section-head">
+        <span className="eyebrow">THEMES</span>
+        <span className="section-count">{themes.length}</span>
         <span className="spacer" />
         <Button
           size="sm"
@@ -1022,181 +857,147 @@ function ThemeManager() {
             setOpenAdd((o) => !o);
           }}
         >
-          <Icon name="plus" size={14} /> Add theme
+          <Icon name="plus" size={12} /> Add theme
         </Button>
       </div>
-      <div className="card-body tight">
-        <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-          {themes.map((t) => (
-            <span key={t.id} className="theme-pill-group">
-              <ThemeChip themeId={Number(t.id)} themes={themes} />
-              <Button
-                variant="ghost"
-                size="sm"
-                className="icon-btn"
-                aria-label={`Edit ${String(t.name)}`}
-                onClick={() => startEdit(t)}
-              >
-                <Icon name="edit" size={12} />
-              </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                className="icon-btn"
-                aria-label={`Delete ${String(t.name)}`}
-                onClick={() => requestDelete(t)}
-              >
-                <Icon name="x" size={13} />
-              </Button>
-            </span>
-          ))}
-          {themes.length === 0 && (
-            <span className="field-hint">Every task needs a theme. Add one to start planning.</span>
-          )}
-        </div>
 
-        {openAdd && (
-          <form
-            className="theme-editor-row"
-            onSubmit={(e) => {
-              e.preventDefault();
-              addTheme();
-            }}
-          >
-            <div style={{ width: 220, maxWidth: "100%" }}>
-              <Input
-                placeholder="Theme name"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-              />
-            </div>
-            <div className="swatch-row">
-              {SWATCHES.map((s) => (
-                <button
-                  type="button"
-                  key={s}
-                  className={`swatch ${s === color ? "active" : ""}`}
-                  style={{ background: s }}
-                  aria-label={`Colour ${s}`}
-                  onClick={() => setColor(s)}
-                />
-              ))}
-            </div>
-            <button type="submit" hidden aria-hidden="true" tabIndex={-1} />
-            <Button
-              size="sm"
-              variant="primary"
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", paddingTop: 4 }}>
+        {themes.map((t) => (
+          <span key={t.id} className="theme-pill-group">
+            <ThemeChip themeId={Number(t.id)} themes={themes} />
+            <button
               type="button"
-              disabled={!name.trim() || mut.insert.isPending}
-              onClick={addTheme}
+              className="icon-btn"
+              aria-label={`Edit ${String(t.name)}`}
+              onClick={() => startEdit(t)}
             >
-              Add
-            </Button>
-            <Button size="sm" variant="ghost" onClick={() => setOpenAdd(false)}>
-              Cancel
-            </Button>
-          </form>
-        )}
-
-        {editing && (
-          <form
-            className="theme-editor-row"
-            onSubmit={(e) => {
-              e.preventDefault();
-              saveEdit();
-            }}
-          >
-            <span className="field-label">Edit:</span>
-            <div style={{ width: 200, maxWidth: "100%" }}>
-              <Input
-                placeholder="Theme name"
-                value={editName}
-                onChange={(e) => setEditName(e.target.value)}
-              />
-            </div>
-            <div className="swatch-row">
-              {SWATCHES.map((s) => (
-                <button
-                  type="button"
-                  key={s}
-                  className={`swatch ${s === editColor ? "active" : ""}`}
-                  style={{ background: s }}
-                  aria-label={`Colour ${s}`}
-                  onClick={() => setEditColor(s)}
-                />
-              ))}
-            </div>
-            <button type="submit" hidden aria-hidden="true" tabIndex={-1} />
-            <Button
-              size="sm"
-              variant="primary"
+              <Icon name="edit" size={12} />
+            </button>
+            <button
               type="button"
-              disabled={!editName.trim() || mut.update.isPending}
-              onClick={saveEdit}
+              className="icon-btn"
+              aria-label={`Delete ${String(t.name)}`}
+              onClick={() => requestDelete(t)}
             >
-              Save
-            </Button>
-            <Button size="sm" variant="ghost" onClick={() => setEditing(null)}>
-              Cancel
-            </Button>
-          </form>
-        )}
-
-        {deleting && (
-          <div style={{ marginTop: 12 }}>
-            <Alert
-              type="warning"
-              variant="soft"
-              title={`Reassign items before deleting "${String(deleting.name)}"`}
-              description={
-                othersForDelete.length > 0
-                  ? "Existing tasks and goals using this theme will move to the replacement theme below."
-                  : "Add another theme first so existing tasks and goals have a theme to move to."
-              }
-              actions={
-                <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-                  {othersForDelete.length > 0 && (
-                    <div style={{ width: 200 }}>
-                      <SelectField
-                        value={reassignId}
-                        onChange={setReassignId}
-                        ariaLabel="Replacement theme"
-                        options={othersForDelete.map((t) => ({
-                          value: String(t.id),
-                          label: String(t.name),
-                        }))}
-                      />
-                    </div>
-                  )}
-                  <Button
-                    size="sm"
-                    variant="danger"
-                    disabled={!reassignId}
-                    onClick={confirmDeleteTheme}
-                  >
-                    Reassign & delete
-                  </Button>
-                  <Button size="sm" variant="ghost" onClick={() => setDeleting(null)}>
-                    Cancel
-                  </Button>
-                </div>
-              }
-            />
-          </div>
+              <Icon name="x" size={12} />
+            </button>
+          </span>
+        ))}
+        {themes.length === 0 && (
+          <span className="field-hint">Every task needs a theme. Add one to start planning.</span>
         )}
       </div>
-    </Card>
+
+      {openAdd && (
+        <form
+          className="theme-editor-row"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void addTheme();
+          }}
+        >
+          <div style={{ width: 200 }}>
+            <Input placeholder="Theme name" value={name} onChange={(e) => setName(e.target.value)} />
+          </div>
+          <div className="swatch-row">
+            {SWATCHES.map((s) => (
+              <button
+                type="button"
+                key={s}
+                className={`swatch${s === color ? " active" : ""}`}
+                style={{ background: s }}
+                aria-label={`Colour ${s}`}
+                onClick={() => setColor(s)}
+              />
+            ))}
+          </div>
+          <Button size="sm" variant="primary" type="submit" disabled={!name.trim() || mut.insert.isPending}>
+            Add
+          </Button>
+          <Button size="sm" variant="ghost" onClick={() => setOpenAdd(false)}>
+            Cancel
+          </Button>
+        </form>
+      )}
+
+      {editing && (
+        <form
+          className="theme-editor-row"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void saveEdit();
+          }}
+        >
+          <span className="field-label">Edit:</span>
+          <div style={{ width: 180 }}>
+            <Input
+              placeholder="Theme name"
+              value={editName}
+              onChange={(e) => setEditName(e.target.value)}
+            />
+          </div>
+          <div className="swatch-row">
+            {SWATCHES.map((s) => (
+              <button
+                type="button"
+                key={s}
+                className={`swatch${s === editColor ? " active" : ""}`}
+                style={{ background: s }}
+                aria-label={`Colour ${s}`}
+                onClick={() => setEditColor(s)}
+              />
+            ))}
+          </div>
+          <Button size="sm" variant="primary" type="submit" disabled={!editName.trim() || mut.update.isPending}>
+            Save
+          </Button>
+          <Button size="sm" variant="ghost" onClick={() => setEditing(null)}>
+            Cancel
+          </Button>
+        </form>
+      )}
+
+      {deleting && (
+        <div style={{ marginTop: 10 }}>
+          <Alert
+            type="warning"
+            title={`Reassign items before deleting "${String(deleting.name)}"`}
+            description={
+              othersForDelete.length > 0
+                ? "Existing tasks and goals using this theme will move to the replacement theme below."
+                : "Add another theme first so existing tasks and goals have a theme to move to."
+            }
+            actions={
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+                {othersForDelete.length > 0 && (
+                  <div style={{ width: 180 }}>
+                    <SelectField
+                      value={reassignId}
+                      onChange={setReassignId}
+                      ariaLabel="Replacement theme"
+                      options={othersForDelete.map((t) => ({
+                        value: String(t.id),
+                        label: String(t.name),
+                      }))}
+                    />
+                  </div>
+                )}
+                <Button size="sm" variant="danger" disabled={!reassignId} onClick={confirmDeleteTheme}>
+                  Reassign & delete
+                </Button>
+                <Button size="sm" variant="ghost" onClick={() => setDeleting(null)}>
+                  Cancel
+                </Button>
+              </div>
+            }
+          />
+        </div>
+      )}
+    </div>
   );
 }
 
-/* ----------------------------------------------------------- Goals Page */
-
-const HORIZON_HINT: Record<string, string> = {
-  tomorrow: "Plan the night before — tasks land on Tomorrow automatically",
-  week: "Monday to Sunday — click + on any day to add a task",
-  month: "Full month view — click any day to add or edit tasks",
-  year: "Your goals and progress across the horizon",
-};
+/* --------------------------------------------------------------- Goals Page */
 
 const WEEKDAYS_MON = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
@@ -1207,14 +1008,18 @@ export function GoalsPage({ tab }: { tab?: string }) {
   const { data: entries = [] } = useTimeEntries();
   const { data: money = [] } = useMoney();
   const taskMut = useTaskMut();
+  const goalMut = useGoalMut();
+  const { toast } = useToast();
   const navigate = useNavigate();
-  const { openAi } = useAiDrawer();
 
   const [showGoal, setShowGoal] = useState(false);
   const [editing, setEditing] = useState<Row | null>(null);
   const [detailId, setDetailId] = useState<number | null>(null);
+  const [selectedGoalId, setSelectedGoalId] = useState<number | null>(null);
   const [quickAddDate, setQuickAddDate] = useState<string | null>(null);
-  const [active, setActive] = useState(tab ?? "tomorrow");
+  const [active, setActive] = useState(tab ?? "goals");
+  const [filterTheme, setFilterTheme] = useState("all");
+  const [search, setSearch] = useState("");
   const [weekOffset, setWeekOffset] = useState(0);
   const [calMonth, setCalMonth] = useState(currentMonth());
   const [monthMode, setMonthMode] = useState<"calendar" | "agenda">("calendar");
@@ -1222,10 +1027,16 @@ export function GoalsPage({ tab }: { tab?: string }) {
   const tomorrowInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
-    if (tab && ["tomorrow", "week", "month", "year"].includes(tab)) {
+    if (tab && ["goals", "tomorrow", "week", "month", "year", "themes"].includes(tab)) {
       setActive(tab);
     }
   }, [tab]);
+
+  useEffect(() => {
+    if (!selectedGoalId && goals.length > 0) {
+      setSelectedGoalId(Number(goals[0].id));
+    }
+  }, [goals, selectedGoalId]);
 
   const switchTab = (next: string) => {
     setActive(next);
@@ -1235,8 +1046,32 @@ export function GoalsPage({ tab }: { tab?: string }) {
   const today = todayLocal();
   const tomorrow = addDays(today, 1);
   const detail = detailId ? goals.find((g) => Number(g.id) === detailId) ?? null : null;
+  const inspectedGoal =
+    (selectedGoalId ? goals.find((g) => Number(g.id) === selectedGoalId) : null) ?? goals[0] ?? null;
+
+  const activeGoalsCount = goals.filter((g) => g.status !== "done").length;
+  const doneGoalsCount = goals.filter((g) => g.status === "done").length;
+  const linkedTasksTotal = tasks.filter((t) => t.goal_id != null).length;
+
+  const filteredGoals = goals.filter((g) => {
+    if (filterTheme !== "all" && String(g.theme_id) !== filterTheme) return false;
+    if (search.trim()) {
+      const q = search.trim().toLowerCase();
+      if (
+        !String(g.title).toLowerCase().includes(q) &&
+        !String(g.notes ?? "").toLowerCase().includes(q)
+      ) {
+        return false;
+      }
+    }
+    return true;
+  });
+
   const dated = (from: string, to: string) =>
     tasks.filter((t) => String(t.planned_date) >= from && String(t.planned_date) <= to);
+
+  const weekStart = addDays(mondayOf(today), weekOffset * 7);
+  const weekDays = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
 
   const GroupedTasks = ({ list }: { list: Row[] }) => {
     const groups = [
@@ -1253,162 +1088,115 @@ export function GoalsPage({ tab }: { tab?: string }) {
     ].filter((g) => g.items.length > 0);
     if (!groups.length) {
       return (
-        <div className="empty empty-soft">
-          <Icon name="calendarPlus" size={22} />
+        <div className="empty">
+          <Icon name="calendarPlus" size={20} />
           <div className="empty-title">Nothing planned</div>
-          <div>Plan the night before so tomorrow starts itself.</div>
+          <div>Plan the night before so tomorrow starts smoothly.</div>
         </div>
       );
     }
     return (
       <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
         {groups.map(({ goal, items }) => (
-          <div key={goal ? String(goal.id) : "unaligned"}>
-            <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 8 }}>
+          <div key={goal ? String(goal.id) : "unaligned"} className="section-block">
+            <div className="section-head">
               {goal ? (
                 <>
-                  <Icon name="target" size={16} className="icon-muted" />
-                  <span style={{ fontSize: 14, fontWeight: 600 }}>{String(goal.title)}</span>
+                  <span className="eyebrow">{String(goal.title)}</span>
                   <ThemeChip themeId={goal.theme_id as number | null} themes={themes} />
                 </>
               ) : (
-                <>
-                  <Icon name="alert" size={15} />
-                  <span style={{ fontSize: 14, fontWeight: 600 }}>Unaligned</span>
-                  <span className="field-hint">No goal — still counted in Reports.</span>
-                </>
+                <span className="eyebrow">UNALIGNED</span>
               )}
-              <span style={{ flex: 1 }} />
-              <span style={{ fontSize: 12, color: "var(--muted-foreground)" }}>
-                {items.length} {items.length === 1 ? "task" : "tasks"}
-              </span>
+              <span className="spacer" />
+              <span className="section-count">{items.length}</span>
             </div>
-            <Card>
-              <div className="card-body tight">
-                {items.map((t) => (
-                  <TaskRow
-                    key={t.id}
-                    task={t}
-                    themes={themes}
-                    goals={goals}
-                    entries={entries}
-                    onEdit={setEditing}
-                  />
-                ))}
-              </div>
-            </Card>
+            <div className="hairline-list">
+              {items.map((t) => (
+                <TaskRow
+                  key={t.id}
+                  task={t}
+                  themes={themes}
+                  goals={goals}
+                  entries={entries}
+                  onEdit={setEditing}
+                />
+              ))}
+            </div>
           </div>
         ))}
       </div>
     );
   };
 
-  /* Week planner: true Monday-to-Sunday with Prev/This/Next and per-day quick add */
-  const weekStart = addDays(mondayOf(today), weekOffset * 7);
-  const weekDays = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
-
   const renderWeek = () => (
-    <>
-      <div className="planner-subhead">
+    <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
         <div>
-          <span style={{ fontSize: 15, fontWeight: 600 }}>
+          <strong className="num" style={{ fontSize: 15 }}>
             {fmtDateShort(weekDays[0])} – {fmtDateShort(weekDays[6])}
-          </span>
+          </strong>
           <span className="field-hint" style={{ marginLeft: 10 }}>
-            {HORIZON_HINT.week}
+            Click + on any day to add a task
           </span>
         </div>
-        <div className="period-picker">
-          <Button
-            variant="ghost"
-            size="sm"
-            className="icon-btn"
-            aria-label="Previous week"
-            onClick={() => setWeekOffset((w) => w - 1)}
-          >
-            <Icon name="chevronLeft" size={16} />
+        <div style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+          <Button variant="ghost" size="sm" aria-label="Previous week" onClick={() => setWeekOffset((w) => w - 1)}>
+            <Icon name="chevronLeft" size={14} />
           </Button>
-          <Button variant="ghost" size="sm" onClick={() => setWeekOffset(0)}>
+          <Button variant="secondary" size="sm" onClick={() => setWeekOffset(0)}>
             This week
           </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            className="icon-btn"
-            aria-label="Next week"
-            onClick={() => setWeekOffset((w) => w + 1)}
-          >
-            <Icon name="chevronRight" size={16} />
+          <Button variant="ghost" size="sm" aria-label="Next week" onClick={() => setWeekOffset((w) => w + 1)}>
+            <Icon name="chevronRight" size={14} />
           </Button>
         </div>
       </div>
 
-      <ScrollArea className="week-scroll" pan>
+      <ScrollArea pan>
         <div className="week-grid">
           {weekDays.map((d, idx) => {
             const list = tasks.filter((t) => String(t.planned_date) === d);
             const isToday = d === today;
             return (
-              <div className={`day-col${isToday ? " day-col--today" : ""}`} key={d} data-date={d}>
+              <div className={`day-col${isToday ? " is-today" : ""}`} key={d}>
                 <div className="day-head">
-                  <span className="day-name">
-                    {WEEKDAYS_MON[idx]}{" "}
-                    <span style={{ fontWeight: 400, color: "var(--muted-foreground)" }}>
-                      {fmtDateShort(d)}
-                    </span>
+                  <span>
+                    <strong>{WEEKDAYS_MON[idx]}</strong>{" "}
+                    <span className="field-hint num">{fmtDateShort(d)}</span>
                   </span>
-                  <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
-                    {isToday && <span className="today-dot" title="Today" />}
-                    <span className="day-speck">{list.length}</span>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="icon-btn"
-                      aria-label={`Add task on ${d}`}
-                      onClick={() => setQuickAddDate(d)}
-                    >
-                      <Icon name="plus" size={14} />
-                    </Button>
-                  </div>
+                  <button
+                    type="button"
+                    className="icon-btn"
+                    aria-label={`Add task on ${d}`}
+                    onClick={() => setQuickAddDate(d)}
+                  >
+                    <Icon name="plus" size={13} />
+                  </button>
                 </div>
                 <div className="day-tasks">
-                  {list.length === 0 && <div className="day-empty">Nothing planned</div>}
+                  {list.length === 0 && <div className="field-hint">Empty</div>}
                   {list.map((t) => {
                     const done = t.status === "done";
-                    const g = goals.find((x) => Number(x.id) === Number(t.goal_id));
                     return (
                       <div key={t.id} className="day-task">
-                        <div style={{ display: "flex", alignItems: "flex-start", gap: 8 }}>
-                          <Checkbox
-                            checked={done}
-                            label={done ? "Mark not done" : "Mark done"}
-                            onChange={() =>
-                              taskMut.update.mutate({
-                                id: Number(t.id),
-                                row: { status: done ? "planned" : "done" },
-                              })
-                            }
-                          />
-                          <button
-                            type="button"
-                            className="day-task-btn"
-                            onClick={() => setEditing(t)}
-                          >
-                            <span
-                              className="item-title"
-                              style={{
-                                textDecoration: done ? "line-through" : "none",
-                                color: done ? "var(--muted-foreground)" : undefined,
-                              }}
-                            >
-                              {String(t.title)}
-                            </span>
-                          </button>
-                        </div>
-                        <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-                          <ThemeChip themeId={t.theme_id as number | null} themes={themes} />
-                          <span className="text">{g ? String(g.title) : "No goal"}</span>
-                        </div>
+                        <Checkbox
+                          checked={done}
+                          label={done ? "Mark not done" : "Mark done"}
+                          onChange={() =>
+                            taskMut.update.mutate({
+                              id: Number(t.id),
+                              row: { status: done ? "planned" : "done" },
+                            })
+                          }
+                        />
+                        <button
+                          type="button"
+                          className="day-task-btn"
+                          onClick={() => setEditing(t)}
+                        >
+                          <span className={done ? "done-text" : undefined}>{String(t.title)}</span>
+                        </button>
                       </div>
                     );
                   })}
@@ -1418,10 +1206,9 @@ export function GoalsPage({ tab }: { tab?: string }) {
           })}
         </div>
       </ScrollArea>
-    </>
+    </div>
   );
 
-  /* Month planner: full Monday-first calendar grid + agenda toggle */
   const renderMonth = () => {
     const [y, m] = calMonth.split("-").map(Number);
     const firstOfMonth = `${calMonth}-01`;
@@ -1440,15 +1227,10 @@ export function GoalsPage({ tab }: { tab?: string }) {
     ).filter((d) => tasks.some((t) => String(t.planned_date) === d));
 
     return (
-      <>
-        <div className="planner-subhead">
-          <div>
-            <span style={{ fontSize: 15, fontWeight: 600 }}>{fmtMonth(firstOfMonth)}</span>
-            <span className="field-hint" style={{ marginLeft: 10 }}>
-              {HORIZON_HINT.month}
-            </span>
-          </div>
-          <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
+          <strong style={{ fontSize: 15 }}>{fmtMonth(firstOfMonth)}</strong>
+          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
             <SegmentedControl
               aria-label="Month layout"
               value={monthMode}
@@ -1458,29 +1240,15 @@ export function GoalsPage({ tab }: { tab?: string }) {
                 { value: "agenda", label: "Agenda" },
               ]}
             />
-            <div className="period-picker">
-              <Button
-                variant="ghost"
-                size="sm"
-                className="icon-btn"
-                aria-label="Previous month"
-                onClick={() => setCalMonth(shiftMonth(calMonth, -1))}
-              >
-                <Icon name="chevronLeft" size={16} />
-              </Button>
-              <Button variant="ghost" size="sm" onClick={() => setCalMonth(currentMonth())}>
-                Today
-              </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                className="icon-btn"
-                aria-label="Next month"
-                onClick={() => setCalMonth(shiftMonth(calMonth, 1))}
-              >
-                <Icon name="chevronRight" size={16} />
-              </Button>
-            </div>
+            <Button variant="ghost" size="sm" aria-label="Previous month" onClick={() => setCalMonth(shiftMonth(calMonth, -1))}>
+              <Icon name="chevronLeft" size={14} />
+            </Button>
+            <Button variant="secondary" size="sm" onClick={() => setCalMonth(currentMonth())}>
+              Today
+            </Button>
+            <Button variant="ghost" size="sm" aria-label="Next month" onClick={() => setCalMonth(shiftMonth(calMonth, 1))}>
+              <Icon name="chevronRight" size={14} />
+            </Button>
           </div>
         </div>
 
@@ -1498,17 +1266,17 @@ export function GoalsPage({ tab }: { tab?: string }) {
               return (
                 <div
                   key={d}
-                  className={`cal-cell${inMonth ? "" : " cal-cell--out"}${isToday ? " cal-cell--today" : ""}`}
+                  className={`cal-cell${inMonth ? "" : " is-out"}${isToday ? " is-today" : ""}`}
                 >
                   <div className="cal-cell-head">
-                    <span className="cal-day-num">{Number(d.slice(8, 10))}</span>
+                    <span className="num">{Number(d.slice(8, 10))}</span>
                     <button
                       type="button"
-                      className="cal-add-btn"
+                      className="icon-btn"
                       aria-label={`Add task on ${d}`}
                       onClick={() => setQuickAddDate(d)}
                     >
-                      <Icon name="plus" size={12} />
+                      <Icon name="plus" size={11} />
                     </button>
                   </div>
                   <div className="cal-tasks">
@@ -1520,78 +1288,27 @@ export function GoalsPage({ tab }: { tab?: string }) {
                           type="button"
                           className={`cal-task-pill${t.status === "done" ? " is-done" : ""}`}
                           onClick={() => setEditing(t)}
-                          title={String(t.title)}
                         >
                           <span
-                            className="cal-task-dot"
-                            style={{ background: String(th?.color || "var(--primary)") }}
+                            className="theme-dot"
+                            style={{ background: String(th?.color || "var(--accent)") }}
                           />
                           <span>{String(t.title)}</span>
                         </button>
                       );
                     })}
                     {dayTasks.length > 3 && (
-                      <span className="cal-more">+{dayTasks.length - 3} more</span>
+                      <span className="field-hint num">+{dayTasks.length - 3}</span>
                     )}
                   </div>
                 </div>
               );
             })}
           </div>
-        ) : agendaDays.length === 0 ? (
-          <GroupedTasks list={[]} />
         ) : (
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0,1fr))", gap: 12 }}>
-            {agendaDays.map((d) => {
-              const dayTasks = tasks.filter((t) => String(t.planned_date) === d);
-              return (
-                <div className="day-col" key={d} style={{ minWidth: 0 }}>
-                  <div className="day-head">
-                    <span className="day-name">{fmtDateShort(d)}</span>
-                    <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
-                      <span className="day-speck">{dayTasks.length}</span>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className="icon-btn"
-                        aria-label={`Add task on ${d}`}
-                        onClick={() => setQuickAddDate(d)}
-                      >
-                        <Icon name="plus" size={14} />
-                      </Button>
-                    </div>
-                  </div>
-                  <div className="day-tasks">
-                    {dayTasks.map((t) => (
-                      <button
-                        key={t.id}
-                        type="button"
-                        className="day-task day-task-btn"
-                        onClick={() => setEditing(t)}
-                      >
-                        <span
-                          className="item-title"
-                          style={{ textDecoration: t.status === "done" ? "line-through" : "none" }}
-                        >
-                          {String(t.title)}
-                        </span>
-                        <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
-                          <ThemeChip themeId={t.theme_id as number | null} themes={themes} />
-                          <span className="text">
-                            {goals.find((g) => Number(g.id) === Number(t.goal_id))?.title
-                              ? String(goals.find((g) => Number(g.id) === Number(t.goal_id))?.title)
-                              : "No goal"}
-                          </span>
-                        </div>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+          <GroupedTasks list={agendaDays.flatMap((d) => tasks.filter((t) => String(t.planned_date) === d))} />
         )}
-      </>
+      </div>
     );
   };
 
@@ -1601,240 +1318,387 @@ export function GoalsPage({ tab }: { tab?: string }) {
     return true;
   });
 
+  const rail = (() => {
+    if (!inspectedGoal) {
+      return (
+        <>
+          <RailHeader title="GOAL INSPECTOR" />
+          <div className="field-hint">Create a goal to inspect progress and linked tasks here.</div>
+        </>
+      );
+    }
+    const linked = tasks.filter((t) => Number(t.goal_id) === Number(inspectedGoal.id));
+    const done = linked.filter((t) => t.status === "done").length;
+    const pct = linked.length
+      ? Math.round((done / linked.length) * 100)
+      : inspectedGoal.status === "done"
+        ? 100
+        : 0;
+    const mins = linked.reduce((s, t) => s + taskMinutes(Number(t.id), entries), 0);
+    const spent = money
+      .filter(
+        (e) =>
+          e.direction === "out" &&
+          (Number(e.goal_id) === Number(inspectedGoal.id) ||
+            (e.task_id && linked.some((t) => Number(t.id) === Number(e.task_id)))),
+      )
+      .reduce((s, e) => s + Number(e.amount_minor), 0);
+    const th = themes.find((x) => Number(x.id) === Number(inspectedGoal.theme_id));
+    const thColor = String(th?.color || "var(--accent)");
+    const isDone = inspectedGoal.status === "done";
+
+    return (
+      <>
+        <RailHeader title="GOAL INSPECTOR" />
+
+        <div className="rail-section">
+          <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+            <span className="theme-dot" style={{ background: thColor }} />
+            <span className="field-hint" style={{ textTransform: "capitalize" }}>
+              {th ? String(th.name) : "Unaligned"} · {String(inspectedGoal.horizon)}
+              {inspectedGoal.deadline ? ` · Due ${fmtDateShort(String(inspectedGoal.deadline))}` : ""}
+            </span>
+          </div>
+          <div style={{ fontSize: 18, fontWeight: 600, letterSpacing: "-0.02em" }}>
+            {String(inspectedGoal.title)}
+          </div>
+          <Progress value={pct} color={thColor} success={isDone} />
+
+          <div className="gi-metrics">
+            <div className="gi-metric">
+              <span>Tasks</span>
+              <strong className="num">
+                {done} / {linked.length}
+              </strong>
+            </div>
+            <div className="gi-metric">
+              <span>Tracked</span>
+              <strong className="num">{mins ? fmtHours(mins) : "0m"}</strong>
+            </div>
+            <div className="gi-metric">
+              <span>Spent</span>
+              <strong>{spent ? <Money minor={spent} hideSign /> : "—"}</strong>
+            </div>
+          </div>
+
+          <div style={{ display: "flex", gap: 8, paddingTop: 4 }}>
+            <Button size="sm" variant="secondary" className="grow" onClick={() => setDetailId(Number(inspectedGoal.id))}>
+              <Icon name="edit" size={12} /> Edit
+            </Button>
+            <Button
+              size="sm"
+              variant="primary"
+              className="grow"
+              onClick={async () => {
+                const next = isDone ? "active" : "done";
+                await goalMut.update.mutateAsync({ id: Number(inspectedGoal.id), row: { status: next } });
+                toast({ type: "success", title: next === "done" ? "Goal completed" : "Goal reopened" });
+              }}
+            >
+              <Icon name="check" size={12} /> {isDone ? "Reopen" : "Complete"}
+            </Button>
+          </div>
+        </div>
+
+        <div className="rail-section">
+          <span className="eyebrow">LINKED TASKS ({linked.length})</span>
+          <QuickTask compact defaultGoalId={String(inspectedGoal.id)} plannedDate={today} />
+          <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+            {linked.slice(0, 6).map((t) => {
+              const tDone = t.status === "done";
+              return (
+                <div
+                  key={t.id}
+                  style={{ display: "flex", alignItems: "center", gap: 9, padding: "4px 0" }}
+                >
+                  <Checkbox
+                    checked={tDone}
+                    label={String(t.title)}
+                    onChange={() =>
+                      taskMut.update.mutate({
+                        id: Number(t.id),
+                        row: { status: tDone ? "planned" : "done" },
+                      })
+                    }
+                  />
+                  <button
+                    type="button"
+                    className="item-main"
+                    onClick={() => setEditing(t)}
+                    style={{ flex: 1 }}
+                  >
+                    <span
+                      style={{
+                        fontSize: 12.5,
+                        fontWeight: 500,
+                        color: tDone ? "var(--text-muted)" : "var(--text-primary)",
+                        textDecoration: tDone ? "line-through" : "none",
+                      }}
+                    >
+                      {String(t.title)}
+                    </span>
+                  </button>
+                  <span className="field-hint num" style={{ fontSize: 10.5 }}>
+                    {String(t.planned_date) === today ? "Today" : fmtDateShort(String(t.planned_date))}
+                  </span>
+                </div>
+              );
+            })}
+            {linked.length === 0 && <div className="field-hint">No linked tasks yet.</div>}
+          </div>
+        </div>
+
+        <div className="rail-footer">
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 12 }}>
+            <span style={{ color: "var(--text-muted)" }}>{themes.length} active themes</span>
+            <button type="button" className="rail-link is-accent" onClick={() => switchTab("themes")}>
+              Manage <Icon name="arrowRight" size={11} />
+            </button>
+          </div>
+        </div>
+      </>
+    );
+  })();
+
   return (
-    <section className="page">
+    <PageShell rail={rail}>
       <PageHead
-        title="Goals & planning"
-        subtitle={
-          active === "year"
-            ? `Goals across ${today.slice(0, 4)} — click any goal to edit or break down`
-            : "Decide here, execute on Today"
+        title="Goals"
+        subtitle="Horizons, milestones & linked work"
+        meta={
+          <>
+            <span className="num">{activeGoalsCount} active</span>
+            <span className="meta-sep">·</span>
+            <span className="meta-success num">{doneGoalsCount} completed</span>
+            <span className="meta-sep">·</span>
+            <span className="num">{linkedTasksTotal} linked tasks</span>
+          </>
         }
         actions={
-          <>
-            <Button
-              variant="secondary"
-              onClick={() =>
-                openAi({
-                  prompt:
-                    "Review my active goals and suggest missing milestones or concrete tasks for the next 7 days.",
-                  autoSend: true,
-                })
-              }
-            >
-              <Icon name="sparkles" size={15} /> AI coach
-            </Button>
-            <Button variant="primary" onClick={() => setShowGoal(true)}>
-              <Icon name="plus" size={16} /> New goal
-            </Button>
-          </>
+          <Button variant="primary" size="sm" onClick={() => setShowGoal(true)}>
+            <Icon name="plus" size={13} /> New goal
+          </Button>
         }
       />
 
-      {goals.length > 0 ? (
-        <div style={{ padding: "20px 32px 0" }}>
-          <div style={{ display: "flex", alignItems: "center", marginBottom: 12 }}>
-            <span style={{ fontSize: 16, fontWeight: 600 }}>Goals</span>
-            <span style={{ marginLeft: 10, fontSize: 13, color: "var(--muted-foreground)" }}>
-              {goals.length}
-            </span>
-            <span style={{ flex: 1 }} />
-            <span style={{ fontSize: 13, color: "var(--muted-foreground)" }}>
-              Click any goal to edit, add tasks, or break down with AI
-            </span>
-          </div>
-          <div className="goal-grid">
-            {goals.map((g) => (
-              <GoalCard
-                key={g.id}
-                goal={g}
-                tasks={tasks}
-                entries={entries}
-                themes={themes}
-                money={money}
-                onOpen={() => setDetailId(Number(g.id))}
-              />
-            ))}
-          </div>
-        </div>
-      ) : (
-        <div style={{ padding: "20px 32px 0" }}>
-          <Card>
-            <div className="empty" style={{ padding: "32px 24px" }}>
-              <div
-                style={{
-                  width: 44,
-                  height: 44,
-                  borderRadius: 999,
-                  background: "var(--muted)",
-                  display: "grid",
-                  placeItems: "center",
-                }}
+      <div className="tnm-tab-list" role="tablist" aria-label="Planning horizon">
+        {[
+          ["goals", "Goals"],
+          ["tomorrow", "Tomorrow"],
+          ["week", "Week"],
+          ["month", "Month"],
+          ["year", "Year"],
+          ["themes", "Themes"],
+        ].map(([id, lbl]) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            aria-selected={active === id}
+            className={`tnm-tab${active === id ? " is-active" : ""}`}
+            onClick={() => switchTab(id)}
+          >
+            {lbl}
+          </button>
+        ))}
+      </div>
+
+      {active === "goals" && (
+        <>
+          <div className="filter-strip">
+            <div className="filter-pills">
+              <button
+                type="button"
+                className={`filter-pill${filterTheme === "all" ? " active" : ""}`}
+                onClick={() => setFilterTheme("all")}
               >
-                <Icon name="target" size={22} />
-              </div>
-              <div className="empty-title" style={{ fontSize: 16 }}>
-                No goals yet
-              </div>
-              <div style={{ maxWidth: 420, lineHeight: 1.5 }}>
-                A goal is a horizon you commit to — a month of building, a year of running. Add one,
-                then plan the tasks that move it.
-              </div>
-              <Button variant="primary" onClick={() => setShowGoal(true)}>
-                <Icon name="plus" size={16} /> Create your first goal
+                All
+              </button>
+              {themes.map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  className={`filter-pill${filterTheme === String(t.id) ? " active" : ""}`}
+                  onClick={() => setFilterTheme(filterTheme === String(t.id) ? "all" : String(t.id))}
+                >
+                  <span className="filter-dot" style={{ background: String(t.color) }} />
+                  {String(t.name)}
+                </button>
+              ))}
+            </div>
+            <div className="filter-search">
+              <Icon name="search" size={13} className="filter-search-icon" />
+              <Input
+                placeholder="Filter goals…"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+            </div>
+          </div>
+
+          {filteredGoals.length === 0 ? (
+            <div className="empty">
+              <Icon name="target" size={22} />
+              <div className="empty-title">No goals yet</div>
+              <div>Add a goal to anchor your weekly and daily plans.</div>
+              <Button size="sm" variant="primary" onClick={() => setShowGoal(true)}>
+                <Icon name="plus" size={13} /> New goal
               </Button>
             </div>
-          </Card>
+          ) : (
+            <div className="goals-grid-2">
+              {filteredGoals.map((g) => {
+                const linked = tasks.filter((t) => Number(t.goal_id) === Number(g.id));
+                const done = linked.filter((t) => t.status === "done").length;
+                const pct = linked.length
+                  ? Math.round((done / linked.length) * 100)
+                  : g.status === "done"
+                    ? 100
+                    : 0;
+                const mins = linked.reduce((s, t) => s + taskMinutes(Number(t.id), entries), 0);
+                const spent = money
+                  .filter(
+                    (e) =>
+                      e.direction === "out" &&
+                      (Number(e.goal_id) === Number(g.id) ||
+                        (e.task_id && linked.some((t) => Number(t.id) === Number(e.task_id)))),
+                  )
+                  .reduce((s, e) => s + Number(e.amount_minor), 0);
+                const th = themes.find((x) => Number(x.id) === Number(g.theme_id));
+                const thColor = String(th?.color || "var(--accent)");
+                const completed = g.status === "done";
+                const isSelected = inspectedGoal && Number(inspectedGoal.id) === Number(g.id);
+
+                return (
+                  <button
+                    key={g.id}
+                    type="button"
+                    className={`goal-card${isSelected ? " is-selected" : ""}`}
+                    onClick={() => setSelectedGoalId(Number(g.id))}
+                    onDoubleClick={() => setDetailId(Number(g.id))}
+                  >
+                    <div className="goal-card-top">
+                      <span className="theme-inline">
+                        <span className="theme-dot" style={{ background: thColor }} />
+                        <span style={{ textTransform: "capitalize" }}>
+                          {th ? String(th.name) : "Unaligned"} · {String(g.horizon)}
+                        </span>
+                      </span>
+                      {completed ? (
+                        <span className="chip chip-green">
+                          <Icon name="check" size={10} weight="bold" /> Done
+                        </span>
+                      ) : (
+                        <span className="field-hint num" style={{ fontSize: 11.5 }}>
+                          {g.deadline ? `Due ${fmtDateShort(String(g.deadline))}` : "No deadline"}
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="goal-card-title">{String(g.title)}</div>
+                    {g.notes && String(g.notes).trim() && (
+                      <div className="goal-card-notes">{String(g.notes)}</div>
+                    )}
+
+                    <div style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: "auto" }}>
+                      <Progress value={pct} color={thColor} success={completed} />
+                      <div className="goal-card-meta">
+                        <span className="num">
+                          {done} / {linked.length} tasks
+                        </span>
+                        <span className="num" style={{ color: completed ? "var(--success)" : "var(--text-primary)", fontWeight: 600 }}>
+                          {pct}%
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="goal-card-foot">
+                      <span className="num">
+                        <Icon name="clock" size={12} /> {mins ? fmtHours(mins) : "—"}
+                      </span>
+                      <span className="num">
+                        <Icon name="wallet" size={12} /> {spent ? <Money minor={spent} hideSign /> : "—"}
+                      </span>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </>
+      )}
+
+      {active === "tomorrow" && (
+        <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
+            <div>
+              <strong style={{ fontSize: 15 }}>
+                {fmtDateLong(tomorrow).replace(/, \d{4}$/, "")}
+              </strong>
+              <span className="field-hint" style={{ marginLeft: 10 }}>
+                Plan tonight — tasks land on Tomorrow automatically
+              </span>
+            </div>
+          </div>
+          <QuickTask plannedDate={tomorrow} inputRef={tomorrowInputRef} />
+          <GroupedTasks list={dated(tomorrow, tomorrow)} />
         </div>
       )}
 
-      <div style={{ padding: "16px 32px 0" }}>
-        <Card>
-          <div className="card-head plain" style={{ paddingTop: 20 }}>
-            <span className="card-title">Planner</span>
-            <span className="spacer" />
-            <Button
-              variant="primary"
-              onClick={() => {
-                switchTab("tomorrow");
-                setTimeout(() => tomorrowInputRef.current?.focus(), 60);
-              }}
-            >
-              <Icon name="calendarPlus" size={16} /> Plan tomorrow
-            </Button>
+      {active === "week" && renderWeek()}
+      {active === "month" && renderMonth()}
+
+      {active === "year" && (
+        <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+            <span className="field-hint">Goals across {today.slice(0, 4)}</span>
+            <SegmentedControl
+              aria-label="Filter goals"
+              value={yearFilter}
+              onValueChange={(v) => setYearFilter(v as "all" | "active" | "done")}
+              options={[
+                { value: "all", label: "All" },
+                { value: "active", label: "In progress" },
+                { value: "done", label: "Completed" },
+              ]}
+            />
           </div>
-          <div style={{ padding: "16px 24px 24px" }}>
-            <TabsWrap.Tabs value={active} onValueChange={switchTab} variant="pill" className="tabs">
-              <TabsWrap.TabList aria-label="Planning horizon">
-                <TabsWrap.Tab value="tomorrow">Tomorrow</TabsWrap.Tab>
-                <TabsWrap.Tab value="week">Week</TabsWrap.Tab>
-                <TabsWrap.Tab value="month">Month</TabsWrap.Tab>
-                <TabsWrap.Tab value="year">Year</TabsWrap.Tab>
-              </TabsWrap.TabList>
-            </TabsWrap.Tabs>
-
-            <div id="planner-body" style={{ marginTop: 20 }}>
-              {active === "tomorrow" && (
-                <>
-                  <div className="planner-subhead">
-                    <div>
-                      <span style={{ fontSize: 15, fontWeight: 600 }}>
-                        {fmtDateLong(tomorrow).replace(/, \d{4}$/, "")}
-                      </span>
-                      <span className="field-hint" style={{ marginLeft: 10 }}>
-                        {HORIZON_HINT.tomorrow}
-                      </span>
-                    </div>
-                    <div style={{ display: "flex", gap: 8 }}>
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        onClick={() =>
-                          openAi({
-                            prompt: `Help me plan tomorrow (${tomorrow}) based on my active goals and remaining unfinished tasks.`,
-                            autoSend: true,
-                          })
-                        }
-                      >
-                        <Icon name="sparkles" size={14} /> Suggest plan
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        onClick={() => tomorrowInputRef.current?.focus()}
-                      >
-                        <Icon name="plus" size={14} /> Focus input
-                      </Button>
-                    </div>
+          <div className="hairline-list">
+            {filteredYearGoals.map((g) => {
+              const linked = tasks.filter((t) => Number(t.goal_id) === Number(g.id));
+              const done = linked.filter((t) => t.status === "done").length;
+              const pct = linked.length ? Math.round((done / linked.length) * 100) : g.status === "done" ? 100 : 0;
+              return (
+                <button
+                  key={g.id}
+                  type="button"
+                  className="row-item"
+                  style={{ width: "100%", borderLeft: 0, borderRight: 0, borderTop: 0, background: "transparent", cursor: "pointer", textAlign: "left" }}
+                  onClick={() => setDetailId(Number(g.id))}
+                >
+                  <Icon name="target" size={16} style={{ color: "var(--text-muted)" }} />
+                  <span style={{ flex: 1, fontWeight: 500 }}>{String(g.title)}</span>
+                  <ThemeChip themeId={g.theme_id as number | null} themes={themes} />
+                  <span className="field-hint" style={{ width: 64, textTransform: "capitalize" }}>
+                    {String(g.horizon)}
+                  </span>
+                  <span className="field-hint num" style={{ width: 88 }}>
+                    {g.deadline ? `Due ${fmtDateShort(String(g.deadline))}` : "—"}
+                  </span>
+                  <div style={{ width: 100 }}>
+                    <Progress value={pct} success={g.status === "done"} />
                   </div>
-                  <QuickTask compact plannedDate={tomorrow} inputRef={tomorrowInputRef} />
-                  <div style={{ marginTop: 14 }}>
-                    <GroupedTasks list={dated(tomorrow, tomorrow)} />
-                  </div>
-                </>
-              )}
-
-              {active === "week" && renderWeek()}
-              {active === "month" && renderMonth()}
-
-              {active === "year" && (
-                <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-                  <div className="planner-subhead" style={{ marginBottom: 4 }}>
-                    <span className="field-hint">{HORIZON_HINT.year}</span>
-                    <SegmentedControl
-                      aria-label="Filter goals"
-                      value={yearFilter}
-                      onValueChange={(v) => setYearFilter(v as "all" | "active" | "done")}
-                      options={[
-                        { value: "all", label: "All" },
-                        { value: "active", label: "In progress" },
-                        { value: "done", label: "Completed" },
-                      ]}
-                    />
-                  </div>
-                  {filteredYearGoals.map((g) => {
-                    const linked = tasks.filter((t) => Number(t.goal_id) === Number(g.id));
-                    const done = linked.filter((t) => t.status === "done").length;
-                    const pct = linked.length
-                      ? Math.round((done / linked.length) * 100)
-                      : g.status === "done"
-                        ? 100
-                        : 0;
-                    return (
-                      <button
-                        type="button"
-                        className="year-row year-row-btn"
-                        key={g.id}
-                        onClick={() => setDetailId(Number(g.id))}
-                      >
-                        <Icon
-                          name="target"
-                          size={18}
-                          className="icon-muted"
-                          style={{ color: "var(--muted-foreground)" }}
-                        />
-                        <span className="year-title" style={{ flex: 1 }}>
-                          {String(g.title)}
-                        </span>
-                        <ThemeChip themeId={g.theme_id as number | null} themes={themes} />
-                        <span
-                          style={{
-                            fontSize: 13,
-                            color: "var(--muted-foreground)",
-                            textTransform: "capitalize",
-                            width: 60,
-                          }}
-                        >
-                          {String(g.horizon)}
-                        </span>
-                        <span className="year-due">
-                          {g.deadline ? `Due ${fmtDateShort(String(g.deadline))}` : "No deadline"}
-                        </span>
-                        <div className="year-progress">
-                          <Progress value={pct} success={g.status === "done"} />
-                        </div>
-                        <span style={{ fontSize: 12, color: "var(--muted-foreground)", width: 42, textAlign: "right" }}>
-                          {done}/{linked.length}
-                        </span>
-                      </button>
-                    );
-                  })}
-                  {filteredYearGoals.length === 0 && (
-                    <div className="empty empty-soft">
-                      <Icon name="target" size={22} />
-                      <div className="empty-title">No goals match this filter</div>
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
+                  <span className="field-hint num" style={{ width: 42, textAlign: "right" }}>
+                    {done}/{linked.length}
+                  </span>
+                </button>
+              );
+            })}
           </div>
-        </Card>
-      </div>
+        </div>
+      )}
 
-      <div style={{ padding: "16px 32px 0" }}>
-        <ThemeManager />
-      </div>
+      {active === "themes" && <ThemeManager />}
 
       {showGoal && <GoalForm onClose={() => setShowGoal(false)} />}
       {editing && <TaskEdit task={editing} onClose={() => setEditing(null)} />}
@@ -1855,13 +1719,9 @@ export function GoalsPage({ tab }: { tab?: string }) {
           label="Quick add"
           onClose={() => setQuickAddDate(null)}
         >
-          <QuickTask
-            compact
-            plannedDate={quickAddDate}
-            onDone={() => setQuickAddDate(null)}
-          />
+          <QuickTask compact plannedDate={quickAddDate} onDone={() => setQuickAddDate(null)} />
         </Modal>
       )}
-    </section>
+    </PageShell>
   );
 }

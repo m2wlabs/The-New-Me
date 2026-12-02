@@ -1,11 +1,9 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { SegmentedControl, useToast } from "@halo-ds/react";
 import { localDayOfIso, mondayOf, todayLocal, type Row } from "../lib/api";
 import {
   captureWeeklySnapshot,
-  useAiDrawer,
   useCurrency,
   useGoals,
   useMoney,
@@ -19,18 +17,16 @@ import {
   useWeeklyReports,
 } from "../lib/hooks";
 import {
-  Alert,
   Button,
-  Card,
-  DateField,
   Icon,
   Input,
   Modal,
   Money,
   PageHead,
+  PageShell,
   Progress,
-  SelectField,
-  ThemeChip,
+  RailHeader,
+  SegmentedControl,
   currentMonth,
   entryMinutes,
   fmtDateShort,
@@ -38,26 +34,25 @@ import {
   fmtMonth,
   localDay,
   shiftMonth,
+  useToast,
 } from "../components/ui";
 import { MoneyEdit, monthEntries, downloadFile } from "./money-edit";
 
-/* ----------------------------------------------------------- Money Page */
+/* --------------------------------------------------------------- Money Page */
 
 export function MoneyPage() {
   const { data: entries = [] } = useMoney();
   const { data: settings = {} } = useSettings();
   const { data: goals = [] } = useGoals();
   const { data: tasks = [] } = useTasks();
-  const { code, digits, display, toBase } = useCurrency();
+  const { code, digits, display, toBase, partsOf } = useCurrency();
   const mut = useMoneyMut();
-  const { openAi } = useAiDrawer();
   const { toast } = useToast();
 
   const [month, setMonth] = useState(currentMonth());
   const [amount, setAmount] = useState("");
-  const [direction, setDirection] = useState("out");
-  const [category, setCategory] = useState("");
-  const [note, setNote] = useState("");
+  const [direction, setDirection] = useState<"in" | "out">("out");
+  const [desc, setDesc] = useState("");
   const [date, setDate] = useState(todayLocal());
   const [link, setLink] = useState("");
   const [formError, setFormError] = useState("");
@@ -65,7 +60,6 @@ export function MoneyPage() {
   const [filterDir, setFilterDir] = useState<"all" | "in" | "out">("all");
   const [search, setSearch] = useState("");
 
-  // Keep entry date aligned with the viewed month so new entries appear immediately.
   useEffect(() => {
     const today = todayLocal();
     if (month === currentMonth()) {
@@ -87,15 +81,6 @@ export function MoneyPage() {
     return true;
   });
 
-  const inTotal = rows
-    .filter((e) => e.direction === "in")
-    .reduce((s, e) => s + Number(e.amount_minor), 0);
-  const outTotal = rows
-    .filter((e) => e.direction === "out")
-    .reduce((s, e) => s + Number(e.amount_minor), 0);
-  const left = inTotal - outTotal;
-  const kept = inTotal > 0 ? Math.max(0, (left / inTotal) * 100) : 0;
-  const keptLabel = kept === 0 ? "0" : kept % 1 === 0 ? String(kept) : kept.toFixed(1);
   const inDisplay = rows
     .filter((e) => e.direction === "in")
     .reduce((s, e) => s + display(Number(e.amount_minor)), 0);
@@ -103,7 +88,10 @@ export function MoneyPage() {
     .filter((e) => e.direction === "out")
     .reduce((s, e) => s + display(Number(e.amount_minor)), 0);
   const leftDisplay = inDisplay - outDisplay;
-  const keptAsAmount = settings.kept_display === "amount";
+  const kept = inDisplay > 0 ? Math.max(0, (leftDisplay / inDisplay) * 100) : 0;
+  const keptLabel = kept === 0 ? "0" : kept % 1 === 0 ? String(kept) : kept.toFixed(1);
+  const inCount = rows.filter((e) => e.direction === "in").length;
+  const outCount = rows.filter((e) => e.direction === "out").length;
 
   const taskById = new Map(tasks.map((t) => [Number(t.id), t]));
   const goalById = new Map(goals.map((g) => [Number(g.id), g]));
@@ -126,12 +114,13 @@ export function MoneyPage() {
         return m;
       }, new Map<string, number>()),
   ].sort((a, b) => b[1] - a[1]);
+  const totalOutMinor = byCat.reduce((s, [, v]) => s + v, 0);
   const maxCat = byCat[0]?.[1] ?? 1;
 
   const byGoal = [
     ...rows.reduce((m, e) => {
       const gid = resolveGoalId(e);
-      const key = gid ? String(goalById.get(gid)?.title ?? "Goal") : "No goal";
+      const key = gid ? String(goalById.get(gid)?.title ?? "Goal") : "Unlinked";
       const cur = m.get(key) ?? { in: 0, out: 0 };
       if (e.direction === "in") cur.in += Number(e.amount_minor);
       else cur.out += Number(e.amount_minor);
@@ -140,7 +129,6 @@ export function MoneyPage() {
     }, new Map<string, { in: number; out: number }>()),
   ].sort((a, b) => b[1].out - a[1].out);
 
-  // Recent distinct categories for quick one-click chips.
   const recentCategories = Array.from(
     new Set([
       ...entries.slice().reverse().map((e) => String(e.category)),
@@ -149,10 +137,12 @@ export function MoneyPage() {
   ).slice(0, 6);
 
   const linkOptions = [
-    { value: "", label: "No link" },
-    ...goals.map((g) => ({ value: `goal:${g.id}`, label: `Goal · ${String(g.title)}` })),
-    ...tasks.slice(-30).map((t) => ({ value: `task:${t.id}`, label: `Task · ${String(t.title)}` })),
+    { value: "", label: "Goal" },
+    ...goals.map((g) => ({ value: `goal:${g.id}`, label: String(g.title) })),
+    ...tasks.slice(-20).map((t) => ({ value: `task:${t.id}`, label: `Task · ${String(t.title)}` })),
   ];
+
+  const currencySym = partsOf(0).symbol || code;
 
   const add = async (ev?: React.FormEvent) => {
     ev?.preventDefault();
@@ -167,24 +157,33 @@ export function MoneyPage() {
       setFormError("Amount is too small to record.");
       return;
     }
-    if (!category.trim()) {
-      setFormError("Category is required.");
+    const rawDesc = desc.trim();
+    if (!rawDesc) {
+      setFormError("Category or note is required.");
       return;
     }
+    const sepIdx = rawDesc.indexOf("·");
+    const category = sepIdx !== -1 ? rawDesc.slice(0, sepIdx).trim() : rawDesc.split(",")[0].trim();
+    const note =
+      sepIdx !== -1
+        ? rawDesc.slice(sepIdx + 1).trim()
+        : rawDesc.includes(",")
+          ? rawDesc.slice(rawDesc.indexOf(",") + 1).trim()
+          : "";
+
     const [kind, id] = link ? link.split(":") : ["", ""];
     const entryDate = date || todayLocal();
     await mut.insert.mutateAsync({
       amount_minor: minor,
       direction,
-      category: category.trim(),
-      note: note.trim(),
+      category: category || rawDesc,
+      note,
       date: entryDate,
       task_id: kind === "task" ? Number(id) : null,
       goal_id: kind === "goal" ? Number(id) : null,
     });
     setAmount("");
-    setCategory("");
-    setNote("");
+    setDesc("");
     setLink("");
     if (!entryDate.startsWith(month)) {
       toast({
@@ -216,323 +215,358 @@ export function MoneyPage() {
           .map((cell) => `"${cell.replace(/"/g, '""')}"`)
           .join(",");
       });
-    downloadFile(`my-planner-money-${month}.csv`, [header.join(","), ...csvRows].join("\n"), "text/csv;charset=utf-8");
+    downloadFile(`tnm-money-${month}.csv`, [header.join(","), ...csvRows].join("\n"), "text/csv;charset=utf-8");
     toast({ type: "success", title: `Exported ${rows.length} entries to CSV` });
   };
 
   const goalsTouched = new Set(rows.map(resolveGoalId).filter(Boolean).map(String)).size;
+  const catColors = ["var(--text-primary)", "var(--success)", "var(--accent)", "var(--warning)", "#5B6B7C"];
+
+  const rail = (
+    <>
+      <RailHeader title="SPENDING BREAKDOWN" />
+
+      <div className="rail-section">
+        {byCat.length === 0 ? (
+          <div className="field-hint">No spending this month.</div>
+        ) : (
+          <div style={{ display: "flex", flexDirection: "column", gap: 11 }}>
+            {byCat.slice(0, 6).map(([name, value], idx) => {
+              const share = totalOutMinor ? Math.round((value / totalOutMinor) * 100) : 0;
+              return (
+                <div key={name} style={{ display: "flex", flexDirection: "column", gap: 5 }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                    <span style={{ flex: 1, fontSize: 12.5, fontWeight: 500 }}>{name}</span>
+                    <span className="field-hint num" style={{ color: "var(--text-secondary)" }}>
+                      <Money minor={value} hideSign />
+                    </span>
+                    <span className="field-hint num" style={{ width: 28, textAlign: "right", fontSize: 11 }}>
+                      {share}%
+                    </span>
+                  </div>
+                  <Progress
+                    value={Math.round((value / maxCat) * 100)}
+                    color={catColors[idx % catColors.length]}
+                  />
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      <div className="rail-section">
+        <span className="eyebrow">BY GOAL</span>
+        {byGoal.length === 0 ? (
+          <div className="field-hint">Link an entry to a goal to see it here.</div>
+        ) : (
+          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+            {byGoal.map(([name, v]) => {
+              const net = v.in - v.out;
+              return (
+                <div
+                  key={name}
+                  style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}
+                >
+                  <span style={{ fontSize: 12.5, fontWeight: 500, color: "var(--text-secondary)" }}>
+                    {name}
+                  </span>
+                  <span
+                    className="num"
+                    style={{
+                      fontSize: 12.5,
+                      fontWeight: 600,
+                      color: net >= 0 ? "var(--success)" : "var(--danger)",
+                    }}
+                  >
+                    <Money minor={net} hideSign />
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      <div className="rail-footer">
+        <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12 }}>
+          <span style={{ color: "var(--text-muted)" }}>Display currency</span>
+          <strong className="num">
+            {code} ({currencySym})
+          </strong>
+        </div>
+        <div className="field-hint" style={{ fontSize: 11 }}>
+          Stored locally in SQLite · Base USD
+        </div>
+      </div>
+    </>
+  );
 
   return (
-    <section className="page">
+    <PageShell rail={rail}>
       <PageHead
-        title={fmtMonth(month + "-01")}
-        subtitle={`${rows.length} ${rows.length === 1 ? "entry" : "entries"} · ${goalsTouched} ${goalsTouched === 1 ? "goal" : "goals"} touched`}
+        title="Money"
+        subtitle={fmtMonth(month + "-01")}
+        meta={
+          <>
+            <span className="num">
+              {rows.length} {rows.length === 1 ? "entry" : "entries"}
+            </span>
+            <span className="meta-sep">·</span>
+            <span className="num">
+              {goalsTouched} {goalsTouched === 1 ? "goal" : "goals"} linked
+            </span>
+            <span className="meta-sep">·</span>
+            <span>Display in {code}</span>
+          </>
+        }
         actions={
           <>
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() =>
-                openAi({
-                  prompt: `Analyze my income and spending for ${fmtMonth(month + "-01")} and suggest 3 practical improvements.`,
-                  extraContext: `Money month: ${month}, in: ${inDisplay} ${code}, out: ${outDisplay} ${code}, kept: ${keptLabel}%`,
-                  autoSend: true,
-                })
-              }
-            >
-              <Icon name="sparkles" size={14} /> AI insights
-            </Button>
             {rows.length > 0 && (
               <Button variant="secondary" size="sm" onClick={exportCsv}>
-                <Icon name="download" size={14} /> CSV
+                <Icon name="download" size={13} /> CSV
               </Button>
             )}
-            <div className="month-picker">
-              <Button
-                variant="ghost"
-                size="sm"
-                className="icon-btn"
-                aria-label="Previous month"
-                onClick={() => setMonth(shiftMonth(month, -1))}
-              >
-                <Icon name="chevronLeft" size={16} />
+            <div style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+              <Button variant="ghost" size="sm" aria-label="Previous month" onClick={() => setMonth(shiftMonth(month, -1))}>
+                <Icon name="chevronLeft" size={13} />
               </Button>
-              <span className="label">{fmtMonth(month + "-01")}</span>
-              <Button
-                variant="ghost"
-                size="sm"
-                className="icon-btn"
-                aria-label="Next month"
-                onClick={() => setMonth(shiftMonth(month, 1))}
-              >
-                <Icon name="chevronRight" size={16} />
+              <span className="num" style={{ fontSize: 12.5, fontWeight: 500, padding: "0 4px" }}>
+                {new Date(month + "-01T12:00:00").toLocaleDateString(undefined, {
+                  month: "short",
+                  year: "numeric",
+                })}
+              </span>
+              <Button variant="ghost" size="sm" aria-label="Next month" onClick={() => setMonth(shiftMonth(month, 1))}>
+                <Icon name="chevronRight" size={13} />
               </Button>
             </div>
           </>
         }
       />
 
-      <div className="command" style={{ paddingTop: 18 }}>
-        <Card className="money-form-card">
-          <form className="money-form" onSubmit={add}>
-            <div className="field amount">
-              <span className="field-label">Amount ({code})</span>
-              <Input
-                inputMode="decimal"
-                placeholder={digits ? `0.${"0".repeat(digits)}` : "0"}
-                value={amount}
-                onChange={(e) => {
-                  setAmount(e.target.value);
-                  setFormError("");
-                }}
-              />
-            </div>
-            <div className="field">
-              <span className="field-label">Type</span>
-              <SegmentedControl
-                aria-label="Money direction"
-                value={direction}
-                onValueChange={setDirection}
-                options={[
-                  { value: "in", label: "In" },
-                  { value: "out", label: "Out" },
-                ]}
-                className="direction-seg"
-              />
-            </div>
-            <div className="field desc">
-              <span className="field-label">Category</span>
-              <Input
-                placeholder="Food, Salary…"
-                value={category}
-                onChange={(e) => {
-                  setCategory(e.target.value);
-                  setFormError("");
-                }}
-              />
-            </div>
-            <div className="field goal">
-              <span className="field-label">Goal / Task</span>
-              <SelectField
-                value={link}
-                onChange={setLink}
-                ariaLabel="Goal or task"
-                options={linkOptions}
-              />
-            </div>
-            <div className="field date">
-              <span className="field-label">Date</span>
-              <DateField value={date} onChange={setDate} ariaLabel="Date" />
-            </div>
-            <Button
-              variant="primary"
-              type="submit"
-              disabled={!amount.trim() || !category.trim() || mut.insert.isPending}
-              style={{ marginBottom: 0 }}
+      {/* Cashflow Strip: smaller currency sign, no +/- prefixes, green inflow / red outflow, Bai Jamjuree */}
+      <div className="cashflow-strip">
+        <div className="cashflow-cell">
+          <span className="eyebrow" style={{ color: "var(--text-muted)" }}>
+            INFLOW
+          </span>
+          <div className="cashflow-val is-in">
+            <Money amount={inDisplay} hideSign />
+          </div>
+          <span className="field-hint num">
+            {inCount} {inCount === 1 ? "deposit" : "deposits"}
+          </span>
+        </div>
+        <div className="cashflow-cell">
+          <span className="eyebrow" style={{ color: "var(--text-muted)" }}>
+            OUTFLOW
+          </span>
+          <div className="cashflow-val is-out">
+            <Money amount={outDisplay} hideSign />
+          </div>
+          <span className="field-hint num">
+            {outCount} {outCount === 1 ? "expense" : "expenses"}
+          </span>
+        </div>
+        <div className="cashflow-cell">
+          <span className="eyebrow" style={{ color: "var(--text-muted)" }}>
+            KEPT THIS MONTH
+          </span>
+          <div className="cashflow-val">
+            <Money amount={leftDisplay} hideSign />
+          </div>
+          <div>
+            <span className="chip chip-green num">{keptLabel}% kept</span>
+          </div>
+        </div>
+      </div>
+
+      {/* Hairline-divided Quick Log Bar */}
+      <form className="money-quick-bar" onSubmit={add}>
+        <div className="mq-zone mq-dir">
+          <button
+            type="button"
+            className={`mq-dir-btn${direction === "out" ? " is-active" : ""}`}
+            onClick={() => setDirection("out")}
+          >
+            <span
+              className="mq-dir-dot"
+              style={{ background: direction === "out" ? "var(--danger)" : "var(--border-strong)" }}
+            />
+            Out
+          </button>
+          <button
+            type="button"
+            className={`mq-dir-btn${direction === "in" ? " is-active" : ""}`}
+            onClick={() => setDirection("in")}
+          >
+            <span
+              className="mq-dir-dot"
+              style={{ background: direction === "in" ? "var(--success)" : "var(--border-strong)" }}
+            />
+            In
+          </button>
+        </div>
+
+        <div className="mq-zone mq-amt">
+          <span className="mq-cur num">{currencySym}</span>
+          <input
+            type="text"
+            inputMode="decimal"
+            className="mq-amt-input"
+            placeholder={digits ? `0.${"0".repeat(digits)}` : "0"}
+            value={amount}
+            onChange={(e) => {
+              setAmount(e.target.value);
+              setFormError("");
+            }}
+          />
+        </div>
+
+        <div className="mq-zone mq-desc">
+          <input
+            type="text"
+            className="mq-desc-input"
+            placeholder="Category or note — e.g. Groceries · Trader Joe's…"
+            value={desc}
+            onChange={(e) => {
+              setDesc(e.target.value);
+              setFormError("");
+            }}
+          />
+        </div>
+
+        <div className="mq-meta">
+          <select
+            className="mq-ghost-select"
+            aria-label="Goal or task"
+            value={link}
+            onChange={(e) => setLink(e.target.value)}
+          >
+            {linkOptions.map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
+            ))}
+          </select>
+          <input
+            type="date"
+            aria-label="Entry date"
+            className="mq-date-input"
+            value={date}
+            onChange={(e) => setDate(e.target.value)}
+          />
+        </div>
+
+        <Button
+          variant="primary"
+          size="sm"
+          type="submit"
+          disabled={!amount.trim() || !desc.trim() || mut.insert.isPending}
+        >
+          <Icon name="plus" size={12} /> Log
+        </Button>
+      </form>
+
+      {(recentCategories.length > 0 || formError) && (
+        <div className="quick-cats-row">
+          {recentCategories.map((cat) => (
+            <button
+              key={cat}
+              type="button"
+              className={`quick-cat-chip${desc.toLowerCase().startsWith(cat.toLowerCase()) ? " is-active" : ""}`}
+              onClick={() => setDesc(cat)}
             >
-              <Icon name="plus" size={16} /> Add
-            </Button>
-          </form>
-          <div className="money-form-extra">
-            <div style={{ flex: "1 1 220px", maxWidth: 360 }}>
-              <Input
-                placeholder="Optional note (merchant, details…)"
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-              />
-            </div>
-            <div className="money-quick-cats">
-              {recentCategories.map((cat) => (
-                <button
-                  key={cat}
-                  type="button"
-                  className={`time-chip${category === cat ? " active" : ""}`}
-                  onClick={() => setCategory(cat)}
-                >
-                  {cat}
-                </button>
-              ))}
-            </div>
-            {formError && <span className="field-error">{formError}</span>}
-          </div>
-        </Card>
-      </div>
+              {cat}
+            </button>
+          ))}
+          {formError && <span className="field-error">{formError}</span>}
+        </div>
+      )}
 
-      <div className="strip-wrap">
-        <div className="strip strip-3">
-          <div className="strip-cell">
-            <span className="stat-label">Money in</span>
-            <div className="strip-value pos">
-              <Money amount={inDisplay} />
-            </div>
-          </div>
-          <div className="strip-cell">
-            <span className="stat-label">Money out</span>
-            <div className="strip-value neg">
-              <Money amount={outDisplay} />
-            </div>
-          </div>
-          <div className="strip-cell">
-            <span className="stat-label">{keptAsAmount ? "Net kept" : "Kept"}</span>
-            <div className={`strip-value${leftDisplay < 0 ? " neg" : leftDisplay > 0 ? " pos" : ""}`}>
-              {keptAsAmount ? (
-                <Money amount={leftDisplay} />
-              ) : (
-                `${keptLabel}%`
-              )}
-            </div>
-          </div>
+      <div className="filter-strip">
+        <div className="filter-pills">
+          {(
+            [
+              ["all", "All"],
+              ["out", "Expenses"],
+              ["in", "Income"],
+            ] as const
+          ).map(([val, lbl]) => (
+            <button
+              key={val}
+              type="button"
+              className={`filter-pill${filterDir === val ? " active" : ""}`}
+              onClick={() => setFilterDir(val)}
+            >
+              {lbl}
+            </button>
+          ))}
+        </div>
+        <div className="filter-search">
+          <Icon name="search" size={13} className="filter-search-icon" />
+          <Input
+            placeholder="Search ledger…"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
         </div>
       </div>
 
-      <div className="body-grid">
-        <div className="ledger">
-          <Card>
-            <div className="card-head" style={{ flexWrap: "wrap", gap: 10 }}>
-              <span className="card-title" style={{ textTransform: "none", letterSpacing: 0, fontSize: 15 }}>
-                Entries
-              </span>
-              <span className="count">{filteredRows.length}</span>
-              <span className="spacer" />
-              <div style={{ width: 180 }}>
-                <Input
-                  placeholder="Search entries…"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                />
-              </div>
-              <SegmentedControl
-                aria-label="Filter direction"
-                value={filterDir}
-                onValueChange={(v) => setFilterDir(v as "all" | "in" | "out")}
-                options={[
-                  { value: "all", label: "All" },
-                  { value: "in", label: "In" },
-                  { value: "out", label: "Out" },
-                ]}
-              />
-            </div>
-            <div className="card-body tight">
-              {filteredRows.length === 0 && (
-                <div className="empty">
-                  <Icon name="wallet" size={22} />
-                  <div className="empty-title">
-                    {rows.length === 0 ? "No money logged this month" : "No matching entries"}
-                  </div>
-                  <div>
-                    {rows.length === 0
-                      ? "Add an entry above — it stays on this device."
-                      : "Try clearing your search or direction filter."}
-                  </div>
-                </div>
-              )}
-              {[...filteredRows]
-                .sort((a, b) => String(b.date).localeCompare(String(a.date)) || Number(b.id) - Number(a.id))
-                .map((e) => {
-                  const gid = resolveGoalId(e);
-                  const goal = gid ? goalById.get(gid) : undefined;
-                  const linkedTask = e.task_id ? taskById.get(Number(e.task_id)) : undefined;
-                  return (
-                    <div className="money-row" key={e.id}>
-                      <span className="money-date">{fmtDateShort(String(e.date))}</span>
-                      <button
-                        type="button"
-                        className="item-main money-main"
-                        onClick={() => setEditing(e)}
-                      >
-                        <span className="item-title">{String(e.category)}</span>
-                        {e.note && String(e.note).trim() && (
-                          <span className="money-note">{String(e.note)}</span>
-                        )}
-                        <span className="item-meta">
-                          <span className="chip chip-neutral">
-                            {e.direction === "in" ? "Money in" : "Money out"}
-                          </span>
-                          <span className="text">
-                            {goal
-                              ? String(goal.title)
-                              : linkedTask
-                                ? String(linkedTask.title)
-                                : "No goal"}
-                          </span>
-                        </span>
-                      </button>
-                      <div>
-                        <div className={`money-amount ${e.direction === "in" ? "pos" : "neg"}`}>
-                          <Money amount={display(Number(e.amount_minor))} />
-                        </div>
-                      </div>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className="icon-btn"
-                        aria-label="Edit entry"
-                        onClick={() => setEditing(e)}
-                      >
-                        <Icon name="edit" size={14} />
-                      </Button>
-                    </div>
-                  );
-                })}
-            </div>
-          </Card>
+      <div className="section-block">
+        <div className="section-head">
+          <span className="eyebrow">LEDGER</span>
+          <span className="section-count">{filteredRows.length}</span>
         </div>
 
-        <div className="rail">
-          <Card>
-            <div className="card-head plain">
-              <Icon name="pie" size={18} className="icon-muted" />
-              <span className="card-title">Spending by category</span>
+        {filteredRows.length === 0 ? (
+          <div className="empty" style={{ borderTop: "1px solid var(--border-hairline)" }}>
+            <Icon name="wallet" size={20} />
+            <div className="empty-title">
+              {rows.length === 0 ? "No money logged this month" : "No matching entries"}
             </div>
-            <div className="card-body tight">
-              {byCat.length === 0 && <div className="field-hint">No spending this month.</div>}
-              {byCat.map(([name, value]) => (
-                <div className="cat-bar-row" key={name}>
-                  <span className="name" title={name}>
-                    {name}
-                  </span>
-                  <span className="bar">
-                    <span style={{ width: `${Math.round((value / maxCat) * 100)}%` }} />
-                  </span>
-                  <span className="num neg">
-                    <Money minor={value} />
-                  </span>
-                </div>
-              ))}
+            <div>
+              {rows.length === 0
+                ? "Log an entry above — it stays on this device."
+                : "Try clearing your search or direction filter."}
             </div>
-          </Card>
-
-          <Card>
-            <div className="card-head plain">
-              <Icon name="folder" size={18} className="icon-muted" />
-              <span className="card-title">By goal</span>
-            </div>
-            <div className="card-body tight">
-              {byGoal.length === 0 && (
-                <div className="field-hint">Link an entry to a goal to see it here.</div>
-              )}
-              {byGoal.map(([name, v]) => (
-                <div key={name} style={{ padding: "8px 0" }}>
-                  <div style={{ display: "flex", justifyContent: "space-between", gap: 10 }}>
-                    <span style={{ fontSize: 14, fontWeight: 500 }}>{name}</span>
+          </div>
+        ) : (
+          <div className="hairline-list">
+            {[...filteredRows]
+              .sort((a, b) => String(b.date).localeCompare(String(a.date)) || Number(b.id) - Number(a.id))
+              .map((e) => {
+                const gid = resolveGoalId(e);
+                const goal = gid ? goalById.get(gid) : undefined;
+                const linkedTask = e.task_id ? taskById.get(Number(e.task_id)) : undefined;
+                const isIn = e.direction === "in";
+                const sub = [
+                  e.note && String(e.note).trim() ? String(e.note) : null,
+                  goal ? String(goal.title) : linkedTask ? String(linkedTask.title) : null,
+                ]
+                  .filter(Boolean)
+                  .join(" · ");
+                return (
+                  <div className="ledger-row" key={e.id} onClick={() => setEditing(e)}>
+                    <span className="ledger-date num">{fmtDateShort(String(e.date))}</span>
                     <span
-                      style={{
-                        fontSize: 13,
-                        fontWeight: 500,
-                        color: v.in - v.out >= 0 ? "#1f7a1f" : "var(--destructive)",
-                      }}
-                    >
-                      <Money minor={Math.abs(v.in - v.out)} />
+                      className="theme-dot"
+                      style={{ background: isIn ? "var(--success)" : "var(--danger)" }}
+                    />
+                    <div className="ledger-copy">
+                      <span className="ledger-cat">{String(e.category)}</span>
+                      {sub && <span className="ledger-note">{sub}</span>}
+                    </div>
+                    <span className={`ledger-amt ${isIn ? "is-in" : "is-out"}`}>
+                      <Money amount={display(Number(e.amount_minor))} hideSign />
                     </span>
+                    <Icon name="edit" size={13} style={{ color: "var(--border-strong)" }} />
                   </div>
-                  <div style={{ fontSize: 12, color: "var(--muted-foreground)", marginTop: 4 }}>
-                    <Money minor={v.in} /> in · <Money minor={v.out} /> out
-                  </div>
-                </div>
-              ))}
-            </div>
-          </Card>
-        </div>
+                );
+              })}
+          </div>
+        )}
       </div>
 
       {editing && (
@@ -543,11 +577,11 @@ export function MoneyPage() {
           onClose={() => setEditing(null)}
         />
       )}
-    </section>
+    </PageShell>
   );
 }
 
-/* ---------------------------------------------------------------- reports */
+/* ------------------------------------------------------------- Reports Page */
 
 const iso = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -630,23 +664,26 @@ function SnapshotModal({ report, onClose }: { report: Row; onClose: () => void }
           Captured {new Date(snap.at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}
         </div>
       )}
-      <div className="strip strip-3" style={{ borderRadius: 16, border: "1px solid var(--border)" }}>
-        <div className="strip-cell" style={{ padding: "12px 16px" }}>
-          <span className="stat-label">Tasks</span>
-          <div className="strip-value" style={{ fontSize: 20 }}>
+      <div className="cashflow-strip">
+        <div className="cashflow-cell">
+          <span className="eyebrow">Tasks</span>
+          <div className="cashflow-val num" style={{ fontSize: 20 }}>
             {doneCount}/{snapTasks.length}
           </div>
         </div>
-        <div className="strip-cell" style={{ padding: "12px 16px" }}>
-          <span className="stat-label">Time</span>
-          <div className="strip-value" style={{ fontSize: 20 }}>
+        <div className="cashflow-cell">
+          <span className="eyebrow">Time</span>
+          <div className="cashflow-val num" style={{ fontSize: 20 }}>
             {fmtHours(totalMins)}
           </div>
         </div>
-        <div className="strip-cell" style={{ padding: "12px 16px" }}>
-          <span className="stat-label">Net</span>
-          <div className={`strip-value ${inMinor - outMinor >= 0 ? "pos" : "neg"}`} style={{ fontSize: 20 }}>
-            <Money minor={Math.abs(inMinor - outMinor)} />
+        <div className="cashflow-cell">
+          <span className="eyebrow">Net</span>
+          <div
+            className={`cashflow-val ${inMinor - outMinor >= 0 ? "is-in" : "is-out"}`}
+            style={{ fontSize: 20 }}
+          >
+            <Money minor={Math.abs(inMinor - outMinor)} hideSign />
           </div>
         </div>
       </div>
@@ -661,7 +698,7 @@ function SnapshotModal({ report, onClose }: { report: Row; onClose: () => void }
             <span className="meta">
               {String(t.title)} · {fmtDateShort(String(t.planned_date))}
             </span>
-            <span className={`chip ${t.status === "done" ? "chip-success" : "chip-neutral"}`}>
+            <span className={`chip ${t.status === "done" ? "chip-green" : "chip-neutral"}`}>
               {t.status === "done" ? "Done" : "Planned"}
             </span>
           </div>
@@ -675,7 +712,7 @@ export function ReportsPage() {
   const { display } = useCurrency();
   const qc = useQueryClient();
   const { toast } = useToast();
-  const { openAi } = useAiDrawer();
+  const navigate = useNavigate();
 
   const [mode, setMode] = useState<"week" | "month">("week");
   const [offset, setOffset] = useState(0);
@@ -685,16 +722,18 @@ export function ReportsPage() {
   const { data: tasks = [] } = useTasks();
   const { data: entries = [] } = useTimeEntries();
   const { data: moneyRows = [] } = useMoney();
-  const { data: goals = [] } = useGoals();
   const { data: themes = [] } = useThemes();
   const { data: reports = [] } = useWeeklyReports();
+  const { data: routines = [] } = useRoutines();
+  const { data: logs = [] } = useRoutineLogs();
+  const { data: settings = {} } = useSettings();
   const { start, end, prevStart, prevEnd } = bounds(mode, offset);
 
   const current = tasks.filter((t) => inRange(String(t.planned_date), start, end));
   const done = current.filter((t) => t.status === "done").length;
+  const compPct = current.length ? Math.round((done / current.length) * 100) : 0;
   const taskById = new Map(tasks.map((t) => [Number(t.id), t]));
 
-  // Use local day consistently with TodayPage, and include running entries cleanly.
   const entriesIn = (a: string, b: string) =>
     entries.filter((e) => inRange(localDay(String(e.start_utc)), a, b));
   const curEntries = entriesIn(start, end);
@@ -716,9 +755,6 @@ export function ReportsPage() {
       .reduce((s, e) => s + Number(e.amount_minor), 0);
   const curIn = moneyIn(start, end);
   const curOut = moneyOut(start, end);
-  const prevIn = moneyIn(prevStart, prevEnd);
-  const prevOut = moneyOut(prevStart, prevEnd);
-  const curRows = moneyRows.filter((e) => inRange(String(e.date), start, end));
 
   const themeForTask = (t?: Row) => themes.find((th) => Number(th.id) === Number(t?.theme_id));
   const themeName = (t?: Row) => (t ? String(themeForTask(t)?.name ?? "Unaligned") : "Unaligned");
@@ -731,55 +767,15 @@ export function ReportsPage() {
     }, new Map<string, number>()),
   ].sort((a, b) => b[1] - a[1]);
 
-  const moneyByTheme = [
-    ...curRows
-      .filter((e) => e.direction === "out")
-      .reduce((m, e) => {
-        const t = e.task_id ? taskById.get(Number(e.task_id)) : undefined;
-        const goal = e.goal_id ? goals.find((g) => Number(g.id) === Number(e.goal_id)) : undefined;
-        const th = themeForTask(t) ?? themes.find((x) => Number(x.id) === Number(goal?.theme_id));
-        const k = th ? String(th.name) : "Unaligned";
-        m.set(k, (m.get(k) ?? 0) + Number(e.amount_minor));
-        return m;
-      }, new Map<string, number>()),
-  ].sort((a, b) => b[1] - a[1]);
-
-  const totalSpend = moneyByTheme.reduce((s, [, v]) => s + v, 0);
   const unalignedTime = timeByTheme.find(([k]) => k === "Unaligned")?.[1] ?? 0;
-  const unalignedMoney = moneyByTheme.find(([k]) => k === "Unaligned")?.[1] ?? 0;
   const splitLabels = [
     ...themes.map((t) => String(t.name)),
-    ...(unalignedTime > 0 || unalignedMoney > 0 ? ["Unaligned"] : []),
+    ...(unalignedTime > 0 ? ["Unaligned"] : []),
   ];
   const splitColor = (label: string) => {
-    if (label === "Unaligned") return "#e59a5a";
-    return String(themes.find((t) => String(t.name) === label)?.color ?? "var(--primary)");
+    if (label === "Unaligned") return "var(--border-strong)";
+    return String(themes.find((t) => String(t.name) === label)?.color ?? "var(--accent)");
   };
-
-  const byGoal = [
-    ...curEntries.reduce((m, e) => {
-      const t = taskById.get(Number(e.task_id));
-      const k = t?.goal_id
-        ? String(goals.find((g) => Number(g.id) === Number(t.goal_id))?.title ?? "No goal")
-        : "No goal";
-      m.set(k, (m.get(k) ?? 0) + entryMinutes(e));
-      return m;
-    }, new Map<string, number>()),
-  ].sort((a, b) => b[1] - a[1]);
-
-  const spendByGoal = [
-    ...curRows
-      .filter((e) => e.direction === "out")
-      .reduce((m, e) => {
-        const t = e.task_id ? taskById.get(Number(e.task_id)) : undefined;
-        const gid = e.goal_id ?? t?.goal_id;
-        const k = gid
-          ? String(goals.find((g) => Number(g.id) === Number(gid))?.title ?? "No goal")
-          : "No goal";
-        m.set(k, (m.get(k) ?? 0) + Number(e.amount_minor));
-        return m;
-      }, new Map<string, number>()),
-  ].sort((a, b) => b[1] - a[1]);
 
   const buckets =
     mode === "week"
@@ -809,7 +805,62 @@ export function ReportsPage() {
         });
   const maxBucket = Math.max(1, ...buckets.map((b) => b.planned));
 
-  // Show newest weekly snapshots first.
+  // Routine consistency summary
+  const today = todayLocal();
+  const doneIndex = new Map<string, Set<number>>();
+  for (const log of logs) {
+    const day = String(log.date ?? "");
+    const set = doneIndex.get(day) ?? new Set<number>();
+    set.add(Number(log.routine_id));
+    doneIndex.set(day, set);
+  }
+  const periodEnd = end > today ? today : end;
+  const periodDays: string[] = [];
+  let cursor = start;
+  while (cursor <= periodEnd && periodDays.length < 62) {
+    periodDays.push(cursor);
+    const next = new Date(cursor + "T12:00:00");
+    next.setDate(next.getDate() + 1);
+    cursor = iso(next);
+  }
+  const createdDay = (r: Row) => {
+    const raw = String(r.created_at ?? "");
+    if (!raw) return "";
+    return raw.length === 10 ? raw : localDayOfIso(raw);
+  };
+  let doneRoutinesTotal = 0;
+  let eligibleRoutinesTotal = 0;
+  let perfectDays = 0;
+  for (const day of periodDays) {
+    const eligible = routines.filter(
+      (r) =>
+        createdDay(r) <= day &&
+        (Number(r.active) === 1 || (doneIndex.get(day)?.has(Number(r.id)) ?? false)),
+    );
+    const set = doneIndex.get(day) ?? new Set<number>();
+    const dCount = eligible.filter((r) => set.has(Number(r.id))).length;
+    eligibleRoutinesTotal += eligible.length;
+    doneRoutinesTotal += dCount;
+    if (eligible.length > 0 && dCount === eligible.length) perfectDays++;
+  }
+  const routinePct = eligibleRoutinesTotal
+    ? Math.round((doneRoutinesTotal / eligibleRoutinesTotal) * 100)
+    : 0;
+  const perRoutine = routines
+    .filter((r) => Number(r.active) === 1)
+    .map((routine) => {
+      const id = Number(routine.id);
+      const created = createdDay(routine);
+      const relevant = periodDays.filter((d) => d >= created);
+      const dCount = relevant.filter((d) => doneIndex.get(d)?.has(id)).length;
+      return {
+        routine,
+        done: dCount,
+        total: relevant.length,
+        pct: relevant.length ? Math.round((dCount / relevant.length) * 100) : 0,
+      };
+    });
+
   const pastWeeks = [...reports]
     .sort((a, b) => String(b.week_start).localeCompare(String(a.week_start)))
     .slice(0, 8);
@@ -828,569 +879,285 @@ export function ReportsPage() {
     }
   };
 
-  return (
-    <section className="page">
-      <div className="report-head">
-        <div>
-          <h1 className="page-title">{rangeLabel(mode, start, end)}</h1>
-          <div className="page-sub">
-            {mode === "week" ? "Weekly" : "Monthly"} report · {done} of {current.length} tasks done
-          </div>
-        </div>
-        <div className="controls" style={{ flexWrap: "wrap" }}>
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() =>
-              openAi({
-                prompt: `Give me an honest ${mode}ly review for ${rangeLabel(mode, start, end)}. Highlight wins, where time & money went, unaligned work, and 3 concrete priorities for next ${mode}.`,
-                extraContext: `Period: ${start} to ${end}. Tasks done: ${done}/${current.length}. Time tracked: ${fmtHours(totalMins)} (${deltaMins >= 0 ? "+" : "-"}${fmtHours(Math.abs(deltaMins))} vs last ${mode}). Money in minor: ${curIn}, out minor: ${curOut}.`,
-                autoSend: true,
-              })
-            }
-          >
-            <Icon name="sparkles" size={14} /> AI Review
-          </Button>
-          <Button variant="secondary" size="sm" disabled={savingSnap} onClick={saveSnapshotNow}>
-            <Icon name="download" size={14} /> {savingSnap ? "Saving…" : "Save snapshot"}
-          </Button>
-          <SegmentedControl
-            aria-label="Report period"
-            value={mode}
-            onValueChange={(v) => {
-              setMode(v as "week" | "month");
-              setOffset(0);
-            }}
-            options={[
-              { value: "week", label: "Weekly" },
-              { value: "month", label: "Monthly" },
-            ]}
-          />
-          <div className="period-picker">
-            <Button
-              variant="ghost"
-              size="sm"
-              className="icon-btn"
-              aria-label="Previous period"
-              onClick={() => setOffset((o) => o - 1)}
-            >
-              <Icon name="chevronLeft" size={16} />
-            </Button>
-            <span className="label">{rangeLabel(mode, start, end)}</span>
-            <Button
-              variant="ghost"
-              size="sm"
-              className="icon-btn"
-              aria-label="Next period"
-              onClick={() => setOffset((o) => o + 1)}
-              disabled={offset >= 0}
-            >
-              <Icon name="chevronRight" size={16} />
-            </Button>
-          </div>
-        </div>
-      </div>
+  const reviewTime = settings.review_time ?? "18:00";
+  const [rh = 18, rm = 0] = reviewTime.split(":").map(Number);
+  const reviewLabel = new Date(2020, 0, 1, rh, rm).toLocaleTimeString(undefined, {
+    hour: "numeric",
+    minute: "2-digit",
+  });
 
-      <div className="section-label">
-        Time worked
-        <span
-          className={`chip ${deltaMins >= 0 ? "chip-success" : "chip-error"}`}
-          style={{ marginLeft: 10, textTransform: "none", letterSpacing: 0 }}
+  const rail = (
+    <>
+      <RailHeader title="WEEKLY SNAPSHOTS" />
+
+      <div className="rail-section">
+        <div
+          style={{
+            padding: 14,
+            borderRadius: 10,
+            background: "var(--bg-sidebar)",
+            border: "1px solid var(--border-hairline)",
+            display: "flex",
+            flexDirection: "column",
+            gap: 10,
+          }}
         >
-          {deltaMins >= 0 ? "+" : "−"}
-          {fmtHours(Math.abs(deltaMins))} vs last {mode}
-        </span>
-      </div>
-      <div className="hero-time">
-        <span className="value">{fmtHours(totalMins)}</span>
-      </div>
-      <div className="report-track">
-        <Progress value={Math.min(100, (totalMins / (days * 8 * 60)) * 100)} />
-      </div>
-      <div className="report-note">
-        {fmtHours(totalMins / days)}/day avg · {goals.length} goals · {themes.length} themes
-      </div>
-
-      <div className="strip-wrap">
-        <div className="strip">
-          <div className="strip-cell">
-            <span className="stat-label">Tasks done</span>
-            <div className="strip-value">
-              {done}/{current.length}
-            </div>
-            <div className="field-hint">{current.length - done} still open</div>
-          </div>
-          <div className="strip-cell">
-            <span className="stat-label">Money in</span>
-            <div className="strip-value pos">
-              <Money amount={display(curIn)} />
-            </div>
-            <div className="field-hint">
-              <Money amount={display(Math.abs(curIn - prevIn))} /> vs last {mode}
-            </div>
-          </div>
-          <div className="strip-cell">
-            <span className="stat-label">Money out</span>
-            <div className="strip-value neg">
-              <Money amount={display(curOut)} />
-            </div>
-            <div className="field-hint">
-              {prevOut ? (
-                <>
-                  <Money amount={display(prevOut)} /> last {mode}
-                </>
-              ) : (
-                "Nothing last period"
-              )}
-            </div>
-          </div>
-          <div className="strip-cell">
-            <span className="stat-label">Left</span>
-            <div
-              className={`strip-value${display(curIn) - display(curOut) < 0 ? " neg" : ""}`}
-            >
-              <Money amount={display(curIn) - display(curOut)} />
-            </div>
-            <div className="field-hint">
-              <Money amount={display(Math.abs(curIn - curOut - (prevIn - prevOut)))} /> vs last{" "}
-              {mode}
-            </div>
-          </div>
+          <strong style={{ fontSize: 13 }}>This week's snapshot</strong>
+          <span className="field-hint" style={{ fontSize: 11.5, lineHeight: 1.45 }}>
+            Auto-captured Sundays at {reviewLabel} with tasks, hours, and net cashflow.
+          </span>
+          <Button size="sm" variant="secondary" className="btn-block" disabled={savingSnap} onClick={saveSnapshotNow}>
+            <Icon name="camera" size={12} /> {savingSnap ? "Saving…" : "Save snapshot now"}
+          </Button>
         </div>
       </div>
 
-      <div className="report-body">
-        <div className="report-main">
-          <RoutineConsistency start={start} end={end} />
-
-          <Card>
-            <div className="card-head plain">
-              <Icon name="target" size={18} className="icon-muted" />
-              <span className="card-title">Goal progress</span>
-            </div>
-            <div className="card-body tight">
-              {goals.length === 0 && <div className="field-hint">No goals yet.</div>}
-              {goals.map((g) => {
-                const linked = tasks.filter((t) => Number(t.goal_id) === Number(g.id));
-                const gDone = linked.filter((t) => t.status === "done").length;
-                const gMins = linked.reduce(
-                  (s, t) =>
-                    s +
-                    curEntries
-                      .filter((e) => Number(e.task_id) === Number(t.id))
-                      .reduce((x, e) => x + entryMinutes(e), 0),
-                  0,
-                );
-                const pct = linked.length
-                  ? Math.round((gDone / linked.length) * 100)
-                  : g.status === "done"
-                    ? 100
-                    : 0;
-                return (
-                  <div className="goal-progress-row" key={g.id}>
-                    <div className="goal-progress-name">
-                      <span style={{ fontSize: 14, fontWeight: 500 }}>{String(g.title)}</span>
-                      <ThemeChip themeId={g.theme_id as number | null} themes={themes} />
-                    </div>
-                    <div className="goal-progress-track">
-                      <Progress value={pct} success={g.status === "done"} />
-                    </div>
-                    <span className="goal-progress-fig">
-                      {gDone}/{linked.length} · {gMins ? fmtHours(gMins) : "0m"}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-          </Card>
-
-          <Card>
-            <div className="card-head plain">
-              <Icon name="clock" size={18} className="icon-muted" />
-              <span className="card-title">Where your time and money went</span>
-              <span className="spacer" />
-              <span className="stat-label">This {mode}</span>
-            </div>
-            <div className="card-body pad">
-              {splitLabels.length === 0 ? (
-                <div className="field-hint">Add themes to see your time and spending breakdown.</div>
-              ) : (
-                <div className="split-table">
-                  <div>
-                    <div className="split-col-head">
-                      <span>Time</span>
-                      <span />
-                    </div>
-                    {splitLabels.map((label) => {
-                      const row = timeByTheme.find(([k]) => k === label);
-                      const mins = row?.[1] ?? 0;
-                      const pct = totalMins ? Math.round((mins / totalMins) * 100) : 0;
-                      return (
-                        <div
-                          className={`split-row ${label === "Unaligned" && mins > 0 ? "unaligned" : ""}`}
-                          key={label}
-                        >
-                          <span className="name" title={label}>
-                            {label}
-                          </span>
-                          <span className="bar">
-                            <span style={{ width: `${pct}%`, background: splitColor(label) }} />
-                          </span>
-                          <span className="pct">{pct}%</span>
-                          <span className="fig">{mins ? fmtHours(mins) : "0m"}</span>
-                        </div>
-                      );
-                    })}
-                  </div>
-                  <div>
-                    <div className="split-col-head">
-                      <span>Money</span>
-                      <span />
-                    </div>
-                    {splitLabels.map((label) => {
-                      const row = moneyByTheme.find(([k]) => k === label);
-                      const val = row?.[1] ?? 0;
-                      const pct = totalSpend ? Math.round((val / totalSpend) * 100) : 0;
-                      return (
-                        <div
-                          className={`split-row ${label === "Unaligned" && val > 0 ? "unaligned" : ""}`}
-                          key={label}
-                        >
-                          <span className="name" title={label}>
-                            {label}
-                          </span>
-                          <span className="bar">
-                            <span
-                              style={{
-                                width: `${pct}%`,
-                                background: label === "Unaligned" ? "#7a6f66" : splitColor(label),
-                              }}
-                            />
-                          </span>
-                          <span className="pct">{pct}%</span>
-                          <span className="fig">{val ? <Money minor={val} /> : "—"}</span>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-              {(unalignedTime > 0 || unalignedMoney > 0) && (
-                <Alert
-                  className="inline-alert"
-                  type="warning"
-                  variant="soft"
-                  title="Unaligned work or spending"
-                  description="Link spending entries to a goal or task so your theme split stays honest."
-                />
-              )}
-            </div>
-          </Card>
-
-          <Card>
-            <div className="card-head plain">
-              <span className="card-title">Completed vs planned</span>
-              <span className="spacer" />
-              <span className="legend">
-                <i /> Done
-              </span>
-              <span className="legend" style={{ marginLeft: 8 }}>
-                <i className="grey" /> Planned
-              </span>
-            </div>
-            <div className="card-body pad">
-              <div className="bars">
-                {buckets.map((b) => (
-                  <div
-                    className="bar-day"
-                    key={b.label}
-                    title={`${b.label}: ${b.done} done / ${b.planned} planned`}
-                  >
-                    <div className="bar-pair">
-                      <span
-                        className="done"
-                        style={{ height: `${Math.round((b.done / maxBucket) * 120)}px` }}
-                      />
-                      <span style={{ height: `${Math.round((b.planned / maxBucket) * 120)}px` }} />
-                    </div>
-                    <span className="bar-day-label">{b.label}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </Card>
-
-          <Card>
-            <div className="card-head plain">
-              <span className="card-title">Time by goal</span>
-              <span className="spacer" />
-              <span className="field-hint">{fmtHours(totalMins)}</span>
-            </div>
-            <div className="card-body tight">
-              {byGoal.length === 0 && (
-                <div className="field-hint">No time tracked in this period.</div>
-              )}
-              {byGoal.map(([name, mins]) => (
-                <div className="cat-bar-row" key={name}>
-                  <span className="name" style={{ width: 130 }} title={name}>
-                    {name}
-                  </span>
-                  <span className="bar">
-                    <span
-                      style={{
-                        width: `${Math.round((mins / Math.max(1, byGoal[0][1])) * 100)}%`,
-                        background: "var(--primary)",
-                      }}
-                    />
-                  </span>
-                  <span className="num" style={{ color: "var(--muted-foreground)" }}>
-                    {fmtHours(mins)}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </Card>
-
-          <Card>
-            <div className="card-head plain">
-              <span className="card-title">Spending per goal</span>
-              <span className="spacer" />
-              <span className="field-hint">
-                <Money minor={totalSpend} />
-              </span>
-            </div>
-            <div className="card-body tight">
-              {spendByGoal.length === 0 && (
-                <div className="field-hint">No spending in this period.</div>
-              )}
-              {spendByGoal.map(([name, val]) => (
-                <div className="cat-bar-row" key={name}>
-                  <span className="name" style={{ width: 130 }} title={name}>
-                    {name}
-                  </span>
-                  <span className="bar">
-                    <span
-                      style={{ width: `${Math.round((val / Math.max(1, spendByGoal[0][1])) * 100)}%` }}
-                    />
-                  </span>
-                  <span className="num neg">
-                    <Money minor={val} />
-                  </span>
-                </div>
-              ))}
-            </div>
-          </Card>
-        </div>
-
-        <div className="rail">
-          <Card>
-            <div className="card-head plain">
-              <span className="card-title">Time by theme</span>
-            </div>
-            <div className="card-body tight">
-              {timeByTheme.length === 0 && <div className="field-hint">No time tracked yet.</div>}
-              {timeByTheme.length > 0 && (
-                <div
+      <div className="rail-section">
+        <span className="eyebrow">ARCHIVE ({pastWeeks.length})</span>
+        {pastWeeks.length === 0 ? (
+          <div className="field-hint">No snapshots saved yet.</div>
+        ) : (
+          <div className="hairline-list" style={{ borderTop: 0 }}>
+            {pastWeeks.map((r) => {
+              let snap: { tasks?: Row[]; entries?: Row[] } = {};
+              try {
+                snap = JSON.parse(String(r.snapshot_json));
+              } catch {
+                /* ignore */
+              }
+              const doneTasks = (snap.tasks ?? []).filter((t) => t.status === "done").length;
+              const totalTasks = (snap.tasks ?? []).length;
+              const mins = (snap.entries ?? []).reduce((s, e) => s + entryMinutes(e), 0);
+              const pct = totalTasks ? Math.round((doneTasks / totalTasks) * 100) : 0;
+              return (
+                <button
+                  key={r.id}
+                  type="button"
+                  onClick={() => setInspecting(r)}
                   style={{
+                    border: 0,
+                    borderBottom: "1px solid var(--border-hairline)",
+                    background: "transparent",
+                    padding: "9px 0",
                     display: "flex",
-                    height: 8,
-                    borderRadius: 999,
-                    overflow: "hidden",
-                    marginBottom: 14,
+                    alignItems: "center",
+                    gap: 8,
+                    cursor: "pointer",
+                    textAlign: "left",
                   }}
                 >
-                  {timeByTheme.map(([name, mins]) => (
-                    <span
-                      key={name}
-                      style={{
-                        width: `${(mins / Math.max(0.001, totalMins)) * 100}%`,
-                        background: splitColor(name),
-                      }}
-                    />
-                  ))}
-                </div>
-              )}
-              {timeByTheme.map(([name, mins]) => (
-                <div className="past-week" key={name}>
-                  <span>
-                    <span
-                      style={{
-                        display: "inline-block",
-                        width: 8,
-                        height: 8,
-                        borderRadius: 99,
-                        background: splitColor(name),
-                        marginRight: 8,
-                      }}
-                    />
-                    {name}
-                  </span>
-                  <span className="fig">{fmtHours(mins)}</span>
-                </div>
-              ))}
-            </div>
-          </Card>
-
-          <Card>
-            <div className="card-head plain">
-              <span className="card-title">Past weeks</span>
-            </div>
-            <div className="card-body tight">
-              {pastWeeks.length === 0 && (
-                <div className="field-hint">
-                  Reports are saved each week, or click "Save snapshot" above anytime.
-                </div>
-              )}
-              {pastWeeks.map((r) => {
-                let snap: { tasks?: Row[]; entries?: Row[]; money?: Row[] } = {};
-                try {
-                  snap = JSON.parse(String(r.snapshot_json));
-                } catch {
-                  /* keep empty */
-                }
-                const doneTasks = (snap.tasks ?? []).filter((t) => t.status === "done").length;
-                const totalTasks = (snap.tasks ?? []).length;
-                const mins = (snap.entries ?? []).reduce((s, e) => s + entryMinutes(e), 0);
-                const net = (snap.money ?? []).reduce(
-                  (s, e) => s + (e.direction === "in" ? Number(e.amount_minor) : -Number(e.amount_minor)),
-                  0,
-                );
-                return (
-                  <button
-                    type="button"
-                    className="past-week past-week-btn"
-                    key={r.id}
-                    onClick={() => setInspecting(r)}
-                  >
-                    <div style={{ textAlign: "left" }}>
-                      <div>Week of {fmtDateShort(String(r.week_start))}</div>
-                      <div className="meta">
-                        {doneTasks}/{totalTasks} done · {fmtHours(mins)}
-                      </div>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ fontSize: 12.5, fontWeight: 500 }}>
+                      Week of {fmtDateShort(String(r.week_start))}
                     </div>
-                    <span className={`fig ${net >= 0 ? "pos" : "neg"}`}>
-                      <Money minor={Math.abs(net)} />
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </Card>
+                    <div className="field-hint num" style={{ fontSize: 11 }}>
+                      {doneTasks}/{totalTasks} tasks · {fmtHours(mins)}
+                    </div>
+                  </div>
+                  <span className="num" style={{ fontSize: 12, fontWeight: 600, color: "var(--success)" }}>
+                    {pct}%
+                  </span>
+                  <Icon name="chevronRight" size={11} style={{ color: "var(--text-muted)" }} />
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      <div className="rail-footer">
+        <div className="review-note">
+          <Icon name="bell" size={12} />
+          <span>Weekly review · Sundays {reviewLabel}</span>
         </div>
+      </div>
+    </>
+  );
+
+  return (
+    <PageShell rail={rail}>
+      <PageHead
+        title="Reports"
+        subtitle={rangeLabel(mode, start, end)}
+        meta={
+          <>
+            <span>{mode === "week" ? "Weekly review" : "Monthly review"}</span>
+            <span className="meta-sep">·</span>
+            <span className="num">
+              {done} of {current.length} tasks done
+            </span>
+            <span className="meta-sep">·</span>
+            <span className="num">
+              {perfectDays} perfect routine {perfectDays === 1 ? "day" : "days"}
+            </span>
+          </>
+        }
+        actions={
+          <>
+            <SegmentedControl
+              aria-label="Report period"
+              value={mode}
+              onValueChange={(v) => {
+                setMode(v as "week" | "month");
+                setOffset(0);
+              }}
+              options={[
+                { value: "week", label: "Week" },
+                { value: "month", label: "Month" },
+              ]}
+            />
+            <div style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+              <Button variant="ghost" size="sm" aria-label="Previous period" onClick={() => setOffset((o) => o - 1)}>
+                <Icon name="chevronLeft" size={13} />
+              </Button>
+              <span className="num" style={{ fontSize: 12.5, fontWeight: 500, padding: "0 4px" }}>
+                {offset === 0 ? (mode === "week" ? "This week" : "This month") : rangeLabel(mode, start, end)}
+              </span>
+              <Button
+                variant="ghost"
+                size="sm"
+                aria-label="Next period"
+                disabled={offset >= 0}
+                onClick={() => setOffset((o) => o + 1)}
+              >
+                <Icon name="chevronRight" size={13} />
+              </Button>
+            </div>
+          </>
+        }
+      />
+
+      <div className="reports-kpi-strip">
+        <div className="reports-kpi-cell">
+          <span className="eyebrow" style={{ color: "var(--text-muted)" }}>
+            COMPLETION
+          </span>
+          <div className="reports-kpi-val num">{compPct}%</div>
+          <span className="reports-kpi-sub num">
+            {done} / {current.length} tasks
+          </span>
+        </div>
+        <div className="reports-kpi-cell">
+          <span className="eyebrow" style={{ color: "var(--text-muted)" }}>
+            TIME TRACKED
+          </span>
+          <div className="reports-kpi-val num">{fmtHours(totalMins)}</div>
+          <span className={`reports-kpi-sub num${deltaMins >= 0 ? " is-pos" : ""}`}>
+            {deltaMins >= 0 ? "+" : "−"}
+            {fmtHours(Math.abs(deltaMins))} vs last {mode}
+          </span>
+        </div>
+        <div className="reports-kpi-cell">
+          <span className="eyebrow" style={{ color: "var(--text-muted)" }}>
+            ROUTINES
+          </span>
+          <div className="reports-kpi-val num">{routinePct}%</div>
+          <span className="reports-kpi-sub is-pos num">
+            {perfectDays} perfect {perfectDays === 1 ? "day" : "days"}
+          </span>
+        </div>
+        <div className="reports-kpi-cell">
+          <span className="eyebrow" style={{ color: "var(--text-muted)" }}>
+            NET CASHFLOW
+          </span>
+          <div
+            className="reports-kpi-val num"
+            style={{ color: curIn - curOut >= 0 ? "var(--success)" : "var(--danger)" }}
+          >
+            <Money amount={display(curIn) - display(curOut)} hideSign />
+          </div>
+          <span className="reports-kpi-sub num">
+            <Money amount={display(curIn)} hideSign /> in · <Money amount={display(curOut)} hideSign /> out
+          </span>
+        </div>
+      </div>
+
+      {/* Full-width Daily Completion Chart */}
+      <div className="chart-card">
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
+          <span className="eyebrow">DAILY COMPLETION</span>
+          <div style={{ display: "inline-flex", alignItems: "center", gap: 12, fontSize: 11, color: "var(--text-muted)" }}>
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
+              <span style={{ width: 8, height: 8, borderRadius: 2, background: "var(--success)" }} /> Done
+            </span>
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
+              <span style={{ width: 8, height: 8, borderRadius: 2, background: "var(--bg-subtle)" }} /> Planned
+            </span>
+          </div>
+        </div>
+        <div className="chart-bars-wrap">
+          {buckets.map((b) => (
+            <div className="chart-col" key={b.label} title={`${b.label}: ${b.done} done / ${b.planned} planned`}>
+              <div className="chart-pair">
+                <span
+                  className="chart-bar is-done"
+                  style={{ height: `${Math.max(2, Math.round((b.done / maxBucket) * 96))}px` }}
+                />
+                <span
+                  className="chart-bar is-plan"
+                  style={{ height: `${Math.max(2, Math.round((b.planned / maxBucket) * 96))}px` }}
+                />
+              </div>
+              <span className="chart-col-lbl num">{b.label}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Full-width Time by Theme — NO redundant colored dots */}
+      <div className="chart-card">
+        <span className="eyebrow">TIME BY THEME</span>
+        {splitLabels.length === 0 ? (
+          <div className="field-hint">Add themes to see your time breakdown.</div>
+        ) : (
+          <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+            {splitLabels.map((label) => {
+              const row = timeByTheme.find(([k]) => k === label);
+              const mins = row?.[1] ?? 0;
+              const pct = totalMins ? Math.round((mins / totalMins) * 100) : 0;
+              return (
+                <div className="theme-split-row" key={label}>
+                  <div className="theme-split-top">
+                    <span className="theme-split-name">{label}</span>
+                    <span className="theme-split-hrs num">{mins ? fmtHours(mins) : "0m"}</span>
+                    <span className="theme-split-pct num">{pct}%</span>
+                  </div>
+                  <Progress value={pct} color={splitColor(label)} />
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      <div className="section-block">
+        <div className="section-head">
+          <span className="eyebrow">ROUTINE CONSISTENCY</span>
+          <span className="spacer" />
+          <button type="button" className="section-link is-accent" onClick={() => navigate({ to: "/routines" })}>
+            Open heatmap <Icon name="arrowRight" size={11} />
+          </button>
+        </div>
+        {perRoutine.length === 0 ? (
+          <div className="field-hint">No active non-negotiables in this period.</div>
+        ) : (
+          <div className="habits-grid-2">
+            {perRoutine.map(({ routine, done: rDone, total: rTotal, pct: rPct }) => (
+              <div className="rc-card" key={routine.id}>
+                <div className="rc-card-top">
+                  <span>{String(routine.title)}</span>
+                  <span className="num" style={{ color: "var(--success)", fontWeight: 600 }}>
+                    {rDone} / {rTotal}
+                  </span>
+                </div>
+                <Progress value={rPct} slim color="var(--success)" success />
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
       {inspecting && <SnapshotModal report={inspecting} onClose={() => setInspecting(null)} />}
-    </section>
-  );
-}
-
-/* ------------------------------------------------------ routine consistency */
-
-function RoutineConsistency({ start, end }: { start: string; end: string }) {
-  const { data: routines = [] } = useRoutines();
-  const { data: logs = [] } = useRoutineLogs();
-  const navigate = useNavigate();
-  const today = todayLocal();
-
-  const doneIndex = new Map<string, Set<number>>();
-  for (const log of logs) {
-    const day = String(log.date ?? "");
-    const set = doneIndex.get(day) ?? new Set<number>();
-    set.add(Number(log.routine_id));
-    doneIndex.set(day, set);
-  }
-
-  const periodEnd = end > today ? today : end;
-  const days: string[] = [];
-  let cursor = start;
-  while (cursor <= periodEnd && days.length < 62) {
-    days.push(cursor);
-    const next = new Date(cursor + "T12:00:00");
-    next.setDate(next.getDate() + 1);
-    cursor = `${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, "0")}-${String(next.getDate()).padStart(2, "0")}`;
-  }
-
-  const createdDay = (r: Row) => {
-    const raw = String(r.created_at ?? "");
-    if (!raw) return "";
-    return raw.length === 10 ? raw : localDayOfIso(raw);
-  };
-
-  const eligibleFor = (day: string) =>
-    routines.filter(
-      (r) =>
-        createdDay(r) <= day &&
-        (Number(r.active) === 1 || (doneIndex.get(day)?.has(Number(r.id)) ?? false)),
-    );
-
-  let doneTotal = 0;
-  let eligibleTotal = 0;
-  let perfectDays = 0;
-  for (const day of days) {
-    const eligible = eligibleFor(day);
-    const set = doneIndex.get(day) ?? new Set<number>();
-    const done = eligible.filter((r) => set.has(Number(r.id))).length;
-    eligibleTotal += eligible.length;
-    doneTotal += done;
-    if (eligible.length > 0 && done === eligible.length) perfectDays++;
-  }
-  const pct = eligibleTotal ? Math.round((doneTotal / eligibleTotal) * 100) : 0;
-
-  const perRoutine = routines
-    .filter((r) => Number(r.active) === 1)
-    .map((routine) => {
-      const id = Number(routine.id);
-      const created = createdDay(routine);
-      const relevant = days.filter((d) => d >= created);
-      const done = relevant.filter((d) => doneIndex.get(d)?.has(id)).length;
-      return {
-        routine,
-        done,
-        total: relevant.length,
-        pct: relevant.length ? Math.round((done / relevant.length) * 100) : 0,
-      };
-    });
-
-  return (
-    <Card className="routine-report-card">
-      <div className="card-head plain">
-        <Icon name="repeat" size={18} className="icon-muted" />
-        <span className="card-title">Routine consistency</span>
-        <span className="spacer" />
-        <Button size="sm" variant="ghost" onClick={() => navigate({ to: "/routines" })}>
-          Full heatmap <Icon name="arrowRight" size={13} />
-        </Button>
-      </div>
-      <div className="card-body pad">
-        {eligibleTotal === 0 ? (
-          <div className="field-hint">No non-negotiables in this period yet.</div>
-        ) : (
-          <>
-            <div className="routine-report-head">
-              <strong className="hero-figure">{pct}%</strong>
-              <span className="field-hint">
-                {doneTotal}/{eligibleTotal} check-ins · {perfectDays} perfect {perfectDays === 1 ? "day" : "days"}
-              </span>
-            </div>
-            <Progress value={pct} slim success={pct === 100} />
-            <div className="routine-report-bars">
-              {perRoutine.map(({ routine, done, total, pct: rowPct }) => (
-                <div className="routine-report-row" key={routine.id}>
-                  <span className="filter-dot" style={{ background: String(routine.color) }} />
-                  <span className="routine-report-name">{String(routine.title)}</span>
-                  <div className="routine-report-track">
-                    <div
-                      className="routine-report-fill"
-                      style={{ width: `${rowPct}%`, background: String(routine.color) }}
-                    />
-                  </div>
-                  <span className="field-hint">{done}/{total}</span>
-                </div>
-              ))}
-            </div>
-          </>
-        )}
-      </div>
-    </Card>
+    </PageShell>
   );
 }

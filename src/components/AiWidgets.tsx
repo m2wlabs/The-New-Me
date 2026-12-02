@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { useToast } from "@halo-ds/react";
+import { useToast } from "./ui";
 import * as api from "../lib/api";
 import type { AiConfig, AiProviderConfig, AiVoiceConfig } from "../lib/api";
 import { useAiConfig, useAiUsage, useSaveAiConfig } from "../lib/hooks";

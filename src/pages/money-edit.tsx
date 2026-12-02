@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { SegmentedControl, useToast } from "@halo-ds/react";
+import { SegmentedControl, useToast } from "../components/ui";
 import { todayLocal, type Row } from "../lib/api";
 import { useCurrency, useMoneyMut } from "../lib/hooks";
 import {

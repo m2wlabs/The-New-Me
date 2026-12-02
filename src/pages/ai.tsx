@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { Drawer, Popover, useToast } from "@halo-ds/react";
 import * as api from "../lib/api";
 import type { AiProviderConfig, AiSuggestedAction, AiVoiceConfig } from "../lib/api";
 import { parseStructuredOutput } from "../lib/aiParser";
@@ -17,11 +16,11 @@ import {
 } from "../lib/voiceEngine";
 import {
   useAiConfig,
-  useAiDrawer,
   useAiMessages,
   useAiUsage,
   useApplyAiAction,
   useGoals,
+  useRoutines,
   useSaveAiConfig,
   useTasks,
 } from "../lib/hooks";
@@ -33,9 +32,21 @@ import {
   selectedVoiceOptionValue,
   voicePatchForSelection,
 } from "../components/AiWidgets";
-import { ProviderLogo } from "../components/ProviderLogo";
 import ScrollArea from "../components/ScrollArea";
-import { Alert, Button, ComboboxField, Icon, Input, SelectField, Switch } from "../components/ui";
+import {
+  Alert,
+  Button,
+  ComboboxField,
+  Icon,
+  Input,
+  PageShell,
+  Popover,
+  Progress,
+  RailHeader,
+  SelectField,
+  Switch,
+  useToast,
+} from "../components/ui";
 
 const STARTERS = [
   {
@@ -78,19 +89,15 @@ function greetingByTime() {
 function ActionBadge({ type }: { type: AiSuggestedAction["type"] }) {
   switch (type) {
     case "create_task":
-      return (
-        <span className="chip chip-blue">
-          New task
-        </span>
-      );
+      return <span className="chip chip-blue">New task</span>;
     case "complete_task":
-      return <span className="chip chip-success">Complete</span>;
+      return <span className="chip chip-green">Complete</span>;
     case "reschedule_task":
-      return <span className="chip chip-warning">Reschedule</span>;
+      return <span className="chip chip-orange">Reschedule</span>;
     case "create_goal":
       return <span className="chip chip-purple">New goal</span>;
     case "create_money_entry":
-      return <span className="chip chip-success">Money</span>;
+      return <span className="chip chip-green">Money</span>;
     case "create_theme":
       return <span className="chip chip-neutral">Theme</span>;
     case "create_routine":
@@ -127,7 +134,6 @@ function CodeBlock({ lang, code }: { lang: string; code: string }) {
   );
 }
 
-/** Rich, safe Markdown renderer supporting headings, lists, code blocks, quotes and inline styling. */
 function MarkdownRich({ text }: { text: string }) {
   const lines = text.split(/\r?\n/);
   const blocks: React.ReactNode[] = [];
@@ -171,7 +177,7 @@ function MarkdownRich({ text }: { text: string }) {
     }
     if (olItems.length) {
       blocks.push(
-        <ol key={`ol-${key}`} className="ai-list ai-list--ordered">
+        <ol key={`ol-${key}`} className="ai-list">
           {olItems.map((item, i) => (
             <li key={i}>{renderInline(item)}</li>
           ))}
@@ -181,9 +187,19 @@ function MarkdownRich({ text }: { text: string }) {
     }
     if (quoteLines.length) {
       blocks.push(
-        <blockquote key={`q-${key}`} className="ai-quote">
+        <blockquote
+          key={`q-${key}`}
+          style={{
+            margin: "6px 0",
+            paddingLeft: 12,
+            borderLeft: "2px solid var(--border-strong)",
+            color: "var(--text-secondary)",
+          }}
+        >
           {quoteLines.map((q, i) => (
-            <p key={i}>{renderInline(q)}</p>
+            <p key={i} className="ai-p">
+              {renderInline(q)}
+            </p>
           ))}
         </blockquote>,
       );
@@ -193,10 +209,9 @@ function MarkdownRich({ text }: { text: string }) {
 
   lines.forEach((raw, idx) => {
     const trimmed = raw.trim();
-
     if (trimmed.startsWith("```")) {
       if (!inCode) {
-        flushLists(`code-start-${idx}`);
+        flushLists(`cs-${idx}`);
         inCode = true;
         codeLang = trimmed.slice(3).trim();
         codeLines = [];
@@ -208,61 +223,41 @@ function MarkdownRich({ text }: { text: string }) {
       }
       return;
     }
-
     if (inCode) {
       codeLines.push(raw);
       return;
     }
-
     if (!trimmed) {
       flushLists(`sp-${idx}`);
       return;
     }
-
     if (/^[-*_]{3,}$/.test(trimmed)) {
       flushLists(`hr-${idx}`);
-      blocks.push(<hr key={`hr-${idx}`} className="ai-hr" />);
+      blocks.push(<hr key={`hr-${idx}`} style={{ border: 0, borderTop: "1px solid var(--border-hairline)", margin: "8px 0" }} />);
       return;
     }
-
     if (trimmed.startsWith("> ")) {
-      if (ulItems.length || olItems.length) flushLists(`q-pre-${idx}`);
+      if (ulItems.length || olItems.length) flushLists(`qp-${idx}`);
       quoteLines.push(trimmed.slice(2));
       return;
     }
-
     if (/^[-*•]\s+/.test(trimmed)) {
-      if (olItems.length || quoteLines.length) flushLists(`ul-pre-${idx}`);
+      if (olItems.length || quoteLines.length) flushLists(`up-${idx}`);
       ulItems.push(trimmed.replace(/^[-*•]\s+/, ""));
       return;
     }
-
     if (/^\d+\.\s+/.test(trimmed)) {
-      if (ulItems.length || quoteLines.length) flushLists(`ol-pre-${idx}`);
+      if (ulItems.length || quoteLines.length) flushLists(`op-${idx}`);
       olItems.push(trimmed.replace(/^\d+\.\s+/, ""));
       return;
     }
-
     flushLists(`p-${idx}`);
-
     if (trimmed.startsWith("### ")) {
-      blocks.push(
-        <h4 key={idx} className="ai-h ai-h3">
-          {renderInline(trimmed.slice(4))}
-        </h4>,
-      );
+      blocks.push(<h4 key={idx} className="ai-h">{renderInline(trimmed.slice(4))}</h4>);
     } else if (trimmed.startsWith("## ") || trimmed.startsWith("# ")) {
-      blocks.push(
-        <h3 key={idx} className="ai-h ai-h2">
-          {renderInline(trimmed.replace(/^#+\s+/, ""))}
-        </h3>,
-      );
+      blocks.push(<h3 key={idx} className="ai-h">{renderInline(trimmed.replace(/^#+\s+/, ""))}</h3>);
     } else {
-      blocks.push(
-        <p key={idx} className="ai-p">
-          {renderInline(trimmed)}
-        </p>,
-      );
+      blocks.push(<p key={idx} className="ai-p">{renderInline(trimmed)}</p>);
     }
   });
 
@@ -271,10 +266,8 @@ function MarkdownRich({ text }: { text: string }) {
   }
   flushLists("end");
 
-  return <div className="ai-md">{blocks}</div>;
+  return <div>{blocks}</div>;
 }
-
-/* ------------------------------------------------------- voice quick switch */
 
 function VoiceQuickSwitch({
   voice,
@@ -288,8 +281,6 @@ function VoiceQuickSwitch({
   onSave: (patch: Partial<AiVoiceConfig>) => void;
 }) {
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>(() => listBrowserVoices());
-  const [ttsModelDraft, setTtsModelDraft] = useState(voice.ttsModel);
-  const [sttModelDraft, setSttModelDraft] = useState(voice.sttModel);
   const [ttsVoiceDraft, setTtsVoiceDraft] = useState(voice.ttsVoice);
 
   useEffect(() => {
@@ -297,8 +288,6 @@ function VoiceQuickSwitch({
     return onBrowserVoicesChanged(setVoices);
   }, []);
 
-  useEffect(() => setTtsModelDraft(voice.ttsModel), [voice.ttsModel]);
-  useEffect(() => setSttModelDraft(voice.sttModel), [voice.sttModel]);
   useEffect(() => setTtsVoiceDraft(voice.ttsVoice), [voice.ttsVoice]);
 
   const providerOptions = useMemo(() => buildVoiceProviderOptions(providers), [providers]);
@@ -306,19 +295,12 @@ function VoiceQuickSwitch({
     () => resolveVoiceTarget(voice, providers, "tts", activeProviderId),
     [voice, providers, activeProviderId],
   );
-  const sttTarget = useMemo(
-    () => resolveVoiceTarget(voice, providers, "stt", activeProviderId),
-    [voice, providers, activeProviderId],
-  );
   const ttsSelection = selectedVoiceOptionValue(voice, providers, "tts", activeProviderId);
   const sttSelection = selectedVoiceOptionValue(voice, providers, "stt", activeProviderId);
 
   const ttsVoiceOptions =
     ttsTarget.adapter === "browser"
-      ? [
-          { value: "", label: "System default" },
-          ...voices.map((v) => ({ value: v.name, label: v.name })),
-        ]
+      ? [{ value: "", label: "System default" }, ...voices.map((v) => ({ value: v.name, label: v.name }))]
       : ttsTarget.adapter === "google"
         ? ["Kore", "Puck", "Charon", "Fenrir", "Aoede"].map((v) => ({ value: v, label: v }))
         : ttsTarget.adapter === "xai"
@@ -331,119 +313,57 @@ function VoiceQuickSwitch({
             : null;
 
   return (
-    <div className="voice-popover">
-      <div className="voice-popover-grid">
-        <label className="field">
-          <span className="field-label">Speak with</span>
-          <SelectField
-            value={ttsSelection}
-            onChange={(selection) => onSave(voicePatchForSelection(selection, providers, "tts"))}
-            ariaLabel="TTS provider"
-            options={providerOptions}
-          />
-        </label>
-        <label className="field">
-          <span className="field-label">Voice</span>
-          {ttsVoiceOptions ? (
-            <SelectField
-              value={voice.ttsVoice}
-              onChange={(ttsVoice) => onSave({ ttsVoice })}
-              ariaLabel="TTS voice"
-              options={ttsVoiceOptions}
-            />
-          ) : (
-            <Input
-              value={ttsVoiceDraft}
-              placeholder={ttsTarget.adapter === "minimax" ? "English_Graceful_Lady" : "alloy"}
-              onChange={(e) => setTtsVoiceDraft(e.target.value)}
-              onBlur={() => {
-                if (ttsVoiceDraft !== voice.ttsVoice) onSave({ ttsVoice: ttsVoiceDraft.trim() });
-              }}
-            />
-          )}
-        </label>
-        {ttsTarget.adapter !== "browser" && (
-          <label className="field">
-            <span className="field-label">
-              {ttsTarget.requiresModel ? "TTS model" : "TTS model (optional)"}
-            </span>
-            <Input
-              value={ttsModelDraft}
-              placeholder={ttsTarget.requiresModel ? "Enter model ID" : "Optional"}
-              onChange={(e) => setTtsModelDraft(e.target.value)}
-              onBlur={() => {
-                if (ttsModelDraft !== voice.ttsModel) onSave({ ttsModel: ttsModelDraft.trim() });
-              }}
-            />
-          </label>
-        )}
-        <label className="field">
-          <span className="field-label">Listen with</span>
-          <SelectField
-            value={sttSelection}
-            onChange={(selection) => onSave(voicePatchForSelection(selection, providers, "stt"))}
-            ariaLabel="STT provider"
-            options={providerOptions}
-          />
-        </label>
-        {sttTarget.adapter !== "browser" && (
-          <label className="field">
-            <span className="field-label">STT model</span>
-            <Input
-              value={sttModelDraft}
-              placeholder="Enter model ID"
-              onChange={(e) => setSttModelDraft(e.target.value)}
-              onBlur={() => {
-                if (sttModelDraft !== voice.sttModel) onSave({ sttModel: sttModelDraft.trim() });
-              }}
-            />
-          </label>
-        )}
-      </div>
-      <div className="voice-popover-toggles">
-        <span className="field-hint">Auto-speak replies</span>
-        <Switch
-          checked={voice.autoSpeakReplies}
-          onChange={(autoSpeakReplies) => onSave({ autoSpeakReplies })}
-          label="Auto-speak replies"
+    <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+      <label className="field">
+        <span className="field-label">Speak with</span>
+        <SelectField
+          value={ttsSelection}
+          onChange={(selection) => onSave(voicePatchForSelection(selection, providers, "tts"))}
+          ariaLabel="TTS provider"
+          options={providerOptions}
         />
-        <span className="field-hint">Auto-send voice</span>
-        <Switch
-          checked={voice.autoSendVoice}
-          onChange={(autoSendVoice) => onSave({ autoSendVoice })}
-          label="Auto-send after voice input"
+      </label>
+      <label className="field">
+        <span className="field-label">Voice</span>
+        {ttsVoiceOptions ? (
+          <SelectField
+            value={voice.ttsVoice}
+            onChange={(ttsVoice) => onSave({ ttsVoice })}
+            ariaLabel="TTS voice"
+            options={ttsVoiceOptions}
+          />
+        ) : (
+          <Input
+            value={ttsVoiceDraft}
+            placeholder="alloy"
+            onChange={(e) => setTtsVoiceDraft(e.target.value)}
+            onBlur={() => {
+              if (ttsVoiceDraft !== voice.ttsVoice) onSave({ ttsVoice: ttsVoiceDraft.trim() });
+            }}
+          />
+        )}
+      </label>
+      <label className="field">
+        <span className="field-label">Listen with</span>
+        <SelectField
+          value={sttSelection}
+          onChange={(selection) => onSave(voicePatchForSelection(selection, providers, "stt"))}
+          ariaLabel="STT provider"
+          options={providerOptions}
         />
-      </div>
-      <div className="field-hint">
-        {ttsTarget.linkedProvider
-          ? `Inheriting ${ttsTarget.linkedProvider.name} credentials · full controls in Settings → AI & Voice`
-          : `${providers.length} provider${providers.length === 1 ? "" : "s"} configured · full controls in Settings → AI & Voice`}
-      </div>
+      </label>
     </div>
   );
 }
 
-/* ------------------------------------------------------------- workspace */
-
-export function AiWorkspace({
-  compact = false,
-  initialPrompt,
-  extraContext,
-  autoSend,
-  onConsumeRequest,
-}: {
-  compact?: boolean;
-  initialPrompt?: string;
-  extraContext?: string;
-  autoSend?: boolean;
-  onConsumeRequest?: () => void;
-}) {
+export function AiPage() {
   const { data: config } = useAiConfig();
   const saveConfig = useSaveAiConfig();
   const { data: messages = [] } = useAiMessages();
   const { data: usage } = useAiUsage();
   const { data: tasks = [] } = useTasks();
   const { data: goals = [] } = useGoals();
+  const { data: routines = [] } = useRoutines();
   const applyAction = useApplyAiAction();
   const qc = useQueryClient();
   const { toast } = useToast();
@@ -453,11 +373,10 @@ export function AiWorkspace({
   const [sending, setSending] = useState(false);
   const [pendingUserPrompt, setPendingUserPrompt] = useState<string | null>(null);
   const [streamText, setStreamText] = useState("");
-  const [streamThought, setStreamThought] = useState("");
   const [error, setError] = useState("");
   const [lastFailedPrompt, setLastFailedPrompt] = useState<string | null>(null);
-  const [showUsage, setShowUsage] = useState(false);
   const [setupOpen, setSetupOpen] = useState(false);
+  const [voicePopoverOpen, setVoicePopoverOpen] = useState(false);
   const [appliedKeys, setAppliedKeys] = useState<Record<string, boolean>>({});
   const [copiedMsgId, setCopiedMsgId] = useState<string | null>(null);
   const [speakingKey, setSpeakingKey] = useState<string | null>(null);
@@ -465,16 +384,11 @@ export function AiWorkspace({
   const [listening, setListening] = useState(false);
   const [transcribing, setTranscribing] = useState(false);
   const [interim, setInterim] = useState("");
-  const [voiceStatus, setVoiceStatus] = useState<"idle" | "listening" | "thinking" | "speaking">(
-    "idle",
-  );
 
-  const scrollRegionRef = useRef<HTMLDivElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const listenRef = useRef<ListenHandle | null>(null);
   const speakRef = useRef<SpeakHandle | null>(null);
-  const consumedRef = useRef<string>("");
 
   const providers = config?.providers ?? [];
   const enabledProviders = providers.filter((p) => isProviderReady(p));
@@ -486,13 +400,6 @@ export function AiWorkspace({
   useEffect(() => {
     localStorage.setItem("my-planner-voice-mode", voiceMode ? "1" : "0");
   }, [voiceMode]);
-
-  useEffect(() => {
-    const ta = textareaRef.current;
-    if (!ta) return;
-    ta.style.height = "auto";
-    ta.style.height = `${Math.min(180, Math.max(24, ta.scrollHeight))}px`;
-  }, [input]);
 
   useEffect(() => {
     return () => {
@@ -507,28 +414,16 @@ export function AiWorkspace({
     [messages],
   );
 
-  const workspacePulse = useMemo(() => {
-    const today = api.todayLocal();
-    const overdue = tasks.filter((t) => t.status !== "done" && String(t.planned_date) < today).length;
-    const todayOpen = tasks.filter((t) => t.status !== "done" && String(t.planned_date) === today).length;
-    const activeGoals = goals.filter((g) => g.status !== "done").length;
-    return { overdue, todayOpen, activeGoals };
-  }, [tasks, goals]);
-
-  const scrollBottom = () => {
-    const el = scrollRegionRef.current;
-    if (el) el.scrollTop = el.scrollHeight;
-  };
-
-  useEffect(() => {
-    if (sessionMsgs.length > 0 || sending || pendingUserPrompt) scrollBottom();
-  }, [sessionMsgs.length, sending, pendingUserPrompt, streamText, streamThought]);
+  const today = api.todayLocal();
+  const todayOpen = tasks.filter((t) => t.status !== "done" && String(t.planned_date) === today).length;
+  const overdueCount = tasks.filter((t) => t.status !== "done" && String(t.planned_date) < today).length;
+  const activeGoals = goals.filter((g) => g.status !== "done").length;
+  const activeRoutines = routines.filter((r) => Number(r.active) === 1).length;
 
   const stopSpeaking = () => {
     speakRef.current?.stop();
     speakRef.current = null;
     setSpeakingKey(null);
-    setVoiceStatus((s) => (s === "speaking" ? "idle" : s));
   };
 
   const speak = (key: string, text: string) => {
@@ -539,21 +434,16 @@ export function AiWorkspace({
     }
     speakRef.current?.stop();
     setSpeakingKey(key);
-    setVoiceStatus("speaking");
     speakRef.current = speakText(text, voice, providers, {
-      onEnd: () => {
-        setSpeakingKey((cur) => (cur === key ? null : cur));
-        setVoiceStatus((s) => (s === "speaking" ? "idle" : s));
-      },
+      onEnd: () => setSpeakingKey((cur) => (cur === key ? null : cur)),
       onError: (message) => {
         setSpeakingKey(null);
-        setVoiceStatus("idle");
         toast({ type: "error", title: "Could not speak reply", description: message });
       },
     });
   };
 
-  const sendMessage = async (textOverride?: string, ctxOverride?: string) => {
+  const sendMessage = async (textOverride?: string) => {
     const promptText = (textOverride ?? input).trim();
     if (!promptText || sending) return;
     if (!activeProvider) {
@@ -566,19 +456,15 @@ export function AiWorkspace({
     setLastFailedPrompt(null);
     setPendingUserPrompt(promptText);
     setStreamText("");
-    setStreamThought("");
     setInterim("");
     if (!textOverride) setInput("");
-    if (voiceMode) setVoiceStatus("thinking");
 
     const controller = new AbortController();
     abortRef.current = controller;
-    const history = sessionMsgs
-      .slice(-12)
-      .map((m) => ({
-        role: String(m.role) === "user" ? ("user" as const) : ("assistant" as const),
-        content: String(m.content ?? ""),
-      }));
+    const history = sessionMsgs.slice(-12).map((m) => ({
+      role: String(m.role) === "user" ? ("user" as const) : ("assistant" as const),
+      content: String(m.content ?? ""),
+    }));
 
     try {
       const result = await streamPlannerChat({
@@ -586,10 +472,8 @@ export function AiWorkspace({
         sessionId: "default",
         provider: activeProvider,
         history,
-        extraContext: ctxOverride,
         signal: controller.signal,
         onDelta: (text) => setStreamText((prev) => prev + text),
-        onReasoning: (text) => setStreamThought((prev) => prev + text),
       });
       await Promise.all([
         qc.invalidateQueries({ queryKey: ["ai_messages"] }),
@@ -597,8 +481,6 @@ export function AiWorkspace({
       ]);
       if (voice && (voice.autoSpeakReplies || voiceMode)) {
         speak(`live-${Date.now()}`, result.reply);
-      } else if (voiceMode) {
-        setVoiceStatus("idle");
       }
     } catch (e) {
       await qc.invalidateQueries({ queryKey: ["ai_usage"] });
@@ -607,53 +489,30 @@ export function AiWorkspace({
         setError(msg);
         setLastFailedPrompt(promptText);
       }
-      setVoiceStatus("idle");
     } finally {
       abortRef.current = null;
       setSending(false);
       setPendingUserPrompt(null);
       setStreamText("");
-      setStreamThought("");
     }
-  };
-
-  const stopGeneration = () => {
-    abortRef.current?.abort();
-  };
-
-  useEffect(() => {
-    if (!initialPrompt) return;
-    const key = `${initialPrompt}::${extraContext ?? ""}::${Boolean(autoSend)}`;
-    if (consumedRef.current === key) return;
-    consumedRef.current = key;
-    if (autoSend && connected) {
-      void sendMessage(initialPrompt, extraContext);
-    } else {
-      setInput(initialPrompt);
-    }
-    onConsumeRequest?.();
-  }, [initialPrompt, extraContext, autoSend, connected]);
-
-  const updateConfig = (next: typeof config) => {
-    if (next) saveConfig.mutate(next);
-  };
-
-  const setProvider = (id: string) => {
-    if (!config) return;
-    updateConfig({ ...config, activeProviderId: id });
-  };
-
-  const setModel = (model: string) => {
-    if (!config || !activeProvider) return;
-    updateConfig({
-      ...config,
-      providers: config.providers.map((p) => (p.id === activeProvider.id ? { ...p, model } : p)),
-    });
   };
 
   const patchVoice = (patch: Partial<AiVoiceConfig>) => {
     if (!config) return;
-    updateConfig({ ...config, voice: { ...config.voice, ...patch } });
+    saveConfig.mutate({ ...config, voice: { ...config.voice, ...patch } });
+  };
+
+  const setProvider = (id: string) => {
+    if (!config) return;
+    saveConfig.mutate({ ...config, activeProviderId: id });
+  };
+
+  const setModel = (model: string) => {
+    if (!config || !activeProvider) return;
+    saveConfig.mutate({
+      ...config,
+      providers: config.providers.map((p) => (p.id === activeProvider.id ? { ...p, model } : p)),
+    });
   };
 
   const startVoiceInput = async () => {
@@ -665,14 +524,12 @@ export function AiWorkspace({
         const text = await listenRef.current?.stop();
         listenRef.current = null;
         setTranscribing(false);
-        setVoiceStatus("idle");
         if (text?.trim()) {
           setInput(text.trim());
           if (voice.autoSendVoice) void sendMessage(text.trim());
         }
       } catch (e) {
         setTranscribing(false);
-        setVoiceStatus("idle");
         setError(String((e as Error)?.message ?? e));
       }
       return;
@@ -680,16 +537,12 @@ export function AiWorkspace({
     stopSpeaking();
     setInterim("");
     listenRef.current = startListening(voice, providers, {
-      onStart: () => {
-        setListening(true);
-        setVoiceStatus("listening");
-      },
+      onStart: () => setListening(true),
       onInterim: setInterim,
       onAutoEnd: (text) => {
         listenRef.current = null;
         setListening(false);
         setInterim("");
-        setVoiceStatus("idle");
         if (text.trim()) {
           setInput(text.trim());
           if (voice.autoSendVoice) void sendMessage(text.trim());
@@ -699,14 +552,13 @@ export function AiWorkspace({
         listenRef.current = null;
         setListening(false);
         setInterim("");
-        setVoiceStatus("idle");
         setError(message);
       },
     });
   };
 
   const clearHistory = async () => {
-    if (sending) stopGeneration();
+    if (sending) abortRef.current?.abort();
     stopSpeaking();
     await api.clearAiMessages("default");
     await qc.invalidateQueries({ queryKey: ["ai_messages"] });
@@ -750,546 +602,400 @@ export function AiWorkspace({
     return parseStructuredOutput(rawVisible).reply;
   }, [streamText]);
 
-  const streamingHasActionsFence = streamText.includes("```planner-actions");
-  const activeModel = activeProvider?.model ?? "no model";
-  const activeName = activeProvider ? activeProvider.name : "No provider";
+  const budgetTotal = usage?.monthly_token_budget ?? 1_000_000;
+  const monthTok = usage?.month.total_tokens ?? 0;
+  const budgetPct = budgetTotal ? Math.min(100, Math.round((monthTok / budgetTotal) * 100)) : 0;
 
-  const voiceBanner =
-    voiceStatus === "listening"
-      ? "Listening…"
-      : voiceStatus === "thinking"
-        ? "Thinking…"
-        : voiceStatus === "speaking"
-          ? "Speaking…"
-          : "";
+  const rail = (
+    <>
+      <RailHeader title="COACH CONTEXT" />
+
+      <div className="rail-section">
+        <div className="field-hint">Injected live from local SQLite:</div>
+        {[
+          `Today · ${todayOpen} open, ${overdueCount} overdue`,
+          `Routines · ${activeRoutines} active non-negotiables`,
+          `Goals · ${activeGoals} active horizons`,
+          "Money · Monthly cashflow summary",
+        ].map((item) => (
+          <div key={item} style={{ display: "flex", alignItems: "center", gap: 8, padding: "2px 0" }}>
+            <span
+              style={{
+                width: 15,
+                height: 15,
+                borderRadius: 999,
+                background: "var(--success)",
+                color: "#fff",
+                display: "inline-grid",
+                placeItems: "center",
+                flex: "0 0 auto",
+              }}
+            >
+              <Icon name="check" size={9} weight="bold" />
+            </span>
+            <span style={{ fontSize: 12.5 }}>{item}</span>
+          </div>
+        ))}
+      </div>
+
+      {voice && (
+        <div className="rail-section">
+          <span className="eyebrow">VOICE MODE</span>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+            <span style={{ fontSize: 12.5 }}>Auto-speak replies</span>
+            <Switch
+              checked={voice.autoSpeakReplies}
+              onChange={(autoSpeakReplies) => patchVoice({ autoSpeakReplies })}
+              label="Auto-speak replies"
+            />
+          </div>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+            <span style={{ fontSize: 12.5 }}>Auto-send voice input</span>
+            <Switch
+              checked={voice.autoSendVoice}
+              onChange={(autoSendVoice) => patchVoice({ autoSendVoice })}
+              label="Auto-send voice input"
+            />
+          </div>
+          <div className="field-hint num" style={{ fontSize: 11 }}>
+            TTS: {voice.ttsProvider} · STT: {voice.sttProvider}
+          </div>
+        </div>
+      )}
+
+      <div className="rail-section">
+        <div className="rail-section-head">
+          <span className="eyebrow">MONTHLY BUDGET</span>
+          <span className="rail-fig num">{budgetPct}%</span>
+        </div>
+        <Progress value={budgetPct} />
+        <div className="field-hint num" style={{ fontSize: 11 }}>
+          {fmtTokens(monthTok)} / {fmtTokens(budgetTotal)} tokens · Today {fmtTokens(usage?.today.total_tokens ?? 0)}
+        </div>
+      </div>
+
+      <div className="rail-footer">
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 12 }}>
+          <span style={{ color: "var(--text-muted)" }}>Providers &amp; voice</span>
+          <button
+            type="button"
+            className="rail-link is-accent"
+            onClick={() => navigate({ to: "/settings", search: { section: "ai-providers" } })}
+          >
+            Settings <Icon name="arrowRight" size={11} />
+          </button>
+        </div>
+      </div>
+    </>
+  );
 
   return (
-    <div className={`ai-workspace${compact ? " ai-workspace--compact" : ""}`}>
-      <header className="ai-header">
-        <div className="ai-header-left">
-          {!compact && (
-            <div className="ai-brand-lockup">
-              <div className="ai-brand-dot">
-                <Icon name="sparkles" size={14} />
+    <PageShell rail={rail}>
+      <div className="ai-page-shell">
+        <header className="ai-coach-head">
+          <div className="ai-coach-head-left">
+            <h1 className="page-title" style={{ fontSize: 24 }}>
+              AI Coach
+            </h1>
+            {connected && activeProvider ? (
+              <div className="ai-model-pill">
+                <span className="ai-comp-dot is-live" />
+                <span className="num">
+                  {activeProvider.name} · {activeProvider.model}
+                </span>
               </div>
-              <span className="ai-brand-title">AI Coach</span>
-            </div>
-          )}
-          {connected && activeProvider ? (
-            <div className="ai-account-chip">
-              <ProviderLogo catalogId={activeProvider.catalogId} kind={activeProvider.kind} size={14} framed={false} />
-              <span>
-                {activeName} · {activeModel}
-              </span>
-            </div>
-          ) : (
-            <button type="button" className="ai-connect-chip" onClick={() => setSetupOpen(true)}>
-              <span className="ai-status-dot is-off" />
-              <span>Add AI provider</span>
-            </button>
-          )}
-        </div>
-
-        <div className="ai-header-right">
-          <Popover
-            side="bottom"
-            align="end"
-            showClose
-            title="Voice model"
-            description="Switch speech in and out without leaving AI Coach"
-            trigger={
-              <button type="button" className="ai-usage-pill" title="Voice model settings">
-                <Icon name="volume" size={13} />
-                <span>Voice</span>
-              </button>
-            }
-          >
-            {voice && (
-              <VoiceQuickSwitch
-                voice={voice}
-                providers={providers}
-                activeProviderId={config?.activeProviderId}
-                onSave={patchVoice}
-              />
+            ) : (
+              <Button size="sm" variant="primary" onClick={() => setSetupOpen(true)}>
+                <Icon name="key" size={13} /> Connect AI provider
+              </Button>
             )}
-          </Popover>
-
-          <button
-            type="button"
-            className={`ai-usage-pill${showUsage ? " is-active" : ""}`}
-            onClick={() => setShowUsage((v) => !v)}
-            title="Token usage and budget"
-          >
-            <Icon name="chart" size={13} />
-            <span>
-              {usage && usage.today.total_tokens > 0
-                ? `${fmtTokens(usage.today.total_tokens)} today`
-                : "Usage"}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            className={`ai-voice-toggle${voiceMode ? " is-active" : ""}`}
-            onClick={() => {
-              const next = !voiceMode;
-              setVoiceMode(next);
-              if (!next) {
-                stopSpeaking();
-                if (listening) {
-                  listenRef.current?.cancel();
-                  listenRef.current = null;
-                  setListening(false);
-                  setInterim("");
-                }
-                setVoiceStatus("idle");
-              }
-            }}
-            title="Voice mode"
-          >
-            <Icon name={voiceMode ? "volume" : "volumeOff"} size={14} />
-            <span>{voiceMode ? "Voice on" : "Voice mode"}</span>
-          </button>
-
-          {sessionMsgs.length > 0 && (
-            <Button size="sm" variant="ghost" onClick={clearHistory} title="Start a new chat">
-              <Icon name="plus" size={14} /> New chat
-            </Button>
-          )}
-
-          <Button
-            size="sm"
-            variant="ghost"
-            className="icon-btn"
-            onClick={() => navigate({ to: "/settings", search: { section: "ai-providers" } })}
-            title="AI & Voice settings"
-            aria-label="AI & Voice settings"
-          >
-            <Icon name="settings" size={15} />
-          </Button>
-        </div>
-      </header>
-
-      {showUsage && (
-        <ScrollArea className="ai-usage-drawer-panel">
-          <div className="ai-usage-drawer-inner ai-centered-col">
-            <AiUsageInline />
           </div>
-        </ScrollArea>
-      )}
 
-      {voiceMode && voiceBanner && (
-        <div className="voice-banner" role="status" aria-live="polite">
-          <span className="voice-banner-dot" />
-          <span>{voiceBanner}</span>
-          {voiceStatus === "speaking" && (
-            <Button size="sm" variant="secondary" onClick={stopSpeaking}>
-              <Icon name="square" size={12} /> Stop speaking
-            </Button>
-          )}
-        </div>
-      )}
-
-      <ScrollArea className="ai-thread-scroll" regionRef={scrollRegionRef}>
-        <div className="ai-thread ai-centered-col">
-          {!connected && (
-            <div className="ai-connect-banner">
-              <div className="ai-connect-banner-top">
-                <div className="ai-connect-icon">
-                  <Icon name="sparkles" size={18} />
-                </div>
-                <div className="ai-connect-copy">
-                  <strong>Connect your AI provider to start chatting</strong>
-                  <span>
-                    Anthropic, OpenAI, Google Gemini, or any OpenAI-compatible endpoint. Keys stay
-                    encrypted on this device.
-                  </span>
-                </div>
-                <Button variant="primary" size="sm" onClick={() => setSetupOpen(true)}>
-                  <Icon name="key" size={14} /> Connect provider
+          <div className="ai-coach-head-right">
+            <Popover
+              open={voicePopoverOpen}
+              onOpenChange={setVoicePopoverOpen}
+              side="bottom"
+              align="end"
+              showClose
+              title="Voice model"
+              description="Switch speech in and out"
+              trigger={
+                <Button
+                  size="sm"
+                  variant={voiceMode ? "primary" : "secondary"}
+                  onClick={() => setVoiceMode((v) => !v)}
+                >
+                  <Icon name={voiceMode ? "volume" : "volumeOff"} size={13} />
+                  {voiceMode ? "Voice on" : "Voice"}
                 </Button>
-              </div>
-            </div>
-          )}
+              }
+            >
+              {voice && (
+                <VoiceQuickSwitch
+                  voice={voice}
+                  providers={providers}
+                  activeProviderId={config?.activeProviderId}
+                  onSave={patchVoice}
+                />
+              )}
+            </Popover>
 
-          {sessionMsgs.length === 0 && !pendingUserPrompt ? (
-            <div className="ai-empty-hero">
-              <div className="ai-hero-icon">
-                <Icon name="sparkles" size={22} />
-              </div>
-              <h2>{greetingByTime()}. What should we focus on?</h2>
-              <p>
-                Ask {connected ? activeName : "your AI coach"} about your schedule, goals, tracked
-                time, spending, or daily non-negotiables. Changes are always proposed as one-click
-                cards — nothing edits without your approval.
-              </p>
+            {sessionMsgs.length > 0 && (
+              <Button size="sm" variant="secondary" onClick={clearHistory}>
+                <Icon name="plus" size={13} /> New chat
+              </Button>
+            )}
+          </div>
+        </header>
 
-              <div className="ai-pulse-strip">
-                {workspacePulse.overdue > 0 && (
-                  <button
-                    type="button"
-                    className="ai-pulse-chip is-warn"
-                    onClick={() =>
-                      connected
-                        ? void sendMessage("Help me triage and reschedule my overdue tasks.")
-                        : setInput("Help me triage and reschedule my overdue tasks.")
-                    }
-                  >
-                    <span className="ai-pulse-dot" />
-                    {workspacePulse.overdue} overdue {workspacePulse.overdue === 1 ? "task" : "tasks"}
-                  </button>
-                )}
+        {sessionMsgs.length === 0 && !pendingUserPrompt ? (
+          <div className="ai-empty-hero">
+            <h2>{greetingByTime()}. What should we focus on?</h2>
+            <p>
+              Ask {activeProvider ? activeProvider.name : "TNM AI"} about today's schedule, goals,
+              tracked time, spending, or habits. Changes are proposed as one-click cards.
+            </p>
+            <div className="ai-starter-grid">
+              {STARTERS.map((s) => (
                 <button
+                  key={s.title}
                   type="button"
-                  className="ai-pulse-chip is-indigo"
-                  onClick={() =>
-                    connected
-                      ? void sendMessage("Walk me through what I have planned for today.")
-                      : setInput("Walk me through what I have planned for today.")
-                  }
+                  className="ai-starter-card"
+                  disabled={sending}
+                  onClick={() => (connected ? void sendMessage(s.prompt) : setInput(s.prompt))}
                 >
-                  <span className="ai-pulse-dot" />
-                  {workspacePulse.todayOpen} planned today
+                  <div className="ai-starter-head">
+                    <span className="ai-starter-ic">
+                      <Icon name={s.icon} size={15} />
+                    </span>
+                    <strong>{s.title}</strong>
+                  </div>
+                  <span>{s.subtitle}</span>
                 </button>
-                <button
-                  type="button"
-                  className="ai-pulse-chip is-green"
-                  onClick={() =>
-                    connected
-                      ? void sendMessage("Check my active goals and suggest the highest-leverage next step.")
-                      : setInput("Check my active goals and suggest the highest-leverage next step.")
-                  }
-                >
-                  <span className="ai-pulse-dot" />
-                  {workspacePulse.activeGoals} active {workspacePulse.activeGoals === 1 ? "goal" : "goals"}
-                </button>
-              </div>
-
-              <div className="ai-starter-grid">
-                {STARTERS.map((s) => (
-                  <button
-                    key={s.title}
-                    type="button"
-                    className="ai-starter-card"
-                    disabled={sending}
-                    onClick={() => (connected ? void sendMessage(s.prompt) : setInput(s.prompt))}
-                  >
-                    <div className="ai-starter-head">
-                      <span className="ai-starter-ic">
-                        <Icon name={s.icon} size={15} />
-                      </span>
-                      <strong>{s.title}</strong>
-                    </div>
-                    <span>{s.subtitle}</span>
-                  </button>
-                ))}
-              </div>
+              ))}
             </div>
-          ) : (
-            <div className="ai-messages-list">
-              {sessionMsgs.map((m, idx) => {
-                const isUser = m.role === "user";
-                const rawContent = String(m.content ?? "");
-                const cleaned = isUser
-                  ? { reply: rawContent, actions: [] as AiSuggestedAction[] }
-                  : parseStructuredOutput(rawContent);
-                let actions: AiSuggestedAction[] = cleaned.actions;
-                if (!isUser && m.actions_json) {
-                  try {
-                    const parsed = JSON.parse(String(m.actions_json));
-                    if (Array.isArray(parsed) && parsed.length > 0) actions = parsed;
-                  } catch {
-                    /* ignore */
-                  }
+          </div>
+        ) : (
+          <div className="ai-thread-list">
+            {sessionMsgs.map((m, idx) => {
+              const isUser = m.role === "user";
+              const rawContent = String(m.content ?? "");
+              const cleaned = isUser
+                ? { reply: rawContent, actions: [] as AiSuggestedAction[] }
+                : parseStructuredOutput(rawContent);
+              let actions: AiSuggestedAction[] = cleaned.actions;
+              if (!isUser && m.actions_json) {
+                try {
+                  const parsed = JSON.parse(String(m.actions_json));
+                  if (Array.isArray(parsed) && parsed.length > 0) actions = parsed;
+                } catch {
+                  /* ignore */
                 }
-                const remainingCount = actions.filter(
-                  (_, aIdx) => !appliedKeys[`${m.id}-${aIdx}`],
-                ).length;
+              }
+              const remainingCount = actions.filter((_, aIdx) => !appliedKeys[`${m.id}-${aIdx}`]).length;
+              const isLastAssistant = !isUser && idx === sessionMsgs.length - 1 && !sending;
+              const prevUserText =
+                isLastAssistant && idx > 0 && sessionMsgs[idx - 1]?.role === "user"
+                  ? String(sessionMsgs[idx - 1].content ?? "")
+                  : null;
 
-                const isLastAssistant = !isUser && idx === sessionMsgs.length - 1 && !sending;
-                const prevUserText =
-                  isLastAssistant && idx > 0 && sessionMsgs[idx - 1]?.role === "user"
-                    ? String(sessionMsgs[idx - 1].content ?? "")
-                    : null;
-
-                let usageLabel = "";
-                if (!isUser && m.usage_json) {
-                  try {
-                    const u = JSON.parse(String(m.usage_json)) as {
-                      total_tokens?: number;
-                      latency_ms?: number;
-                    };
-                    const parts: string[] = [];
-                    if (u.total_tokens && u.total_tokens > 0) parts.push(`${fmtTokens(u.total_tokens)} tok`);
-                    if (u.latency_ms && u.latency_ms > 0) parts.push(fmtLatency(u.latency_ms));
-                    usageLabel = parts.join(" · ");
-                  } catch {
-                    /* ignore */
-                  }
+              let usageLabel = "";
+              if (!isUser && m.usage_json) {
+                try {
+                  const u = JSON.parse(String(m.usage_json)) as { total_tokens?: number; latency_ms?: number };
+                  const parts: string[] = [];
+                  if (u.total_tokens && u.total_tokens > 0) parts.push(`${fmtTokens(u.total_tokens)} tok`);
+                  if (u.latency_ms && u.latency_ms > 0) parts.push(fmtLatency(u.latency_ms));
+                  usageLabel = parts.join(" · ");
+                } catch {
+                  /* ignore */
                 }
+              }
 
-                if (isUser) {
-                  return (
-                    <div key={m.id} className="ai-turn ai-turn--user">
-                      <div className="ai-user-bubble">{rawContent}</div>
-                    </div>
-                  );
-                }
-
+              if (isUser) {
                 return (
-                  <div key={m.id} className="ai-turn ai-turn--assistant">
-                    <div className="ai-assistant-avatar" aria-hidden="true">
-                      <Icon name="sparkles" size={14} />
-                    </div>
-                    <div className="ai-assistant-body">
-                      <MarkdownRich text={cleaned.reply} />
-
-                      {actions.length > 0 && (
-                        <div className="ai-actions-box">
-                          <div className="ai-actions-head">
-                            <span className="ai-actions-title">
-                              <Icon name="zap" size={13} />
-                              Proposed planner updates ({actions.length})
-                            </span>
-                            {remainingCount > 1 && (
-                              <Button
-                                size="sm"
-                                variant="primary"
-                                disabled={applyAction.isPending}
-                                onClick={() => void runAllActions(Number(m.id), actions)}
-                              >
-                                Apply all ({remainingCount})
-                              </Button>
-                            )}
-                          </div>
-                          <div className="ai-actions-list">
-                            {actions.map((act, aIdx) => {
-                              const done = Boolean(appliedKeys[`${m.id}-${aIdx}`]);
-                              return (
-                                <div className="ai-action-row" key={aIdx}>
-                                  <div className="ai-action-meta">
-                                    <ActionBadge type={act.type} />
-                                    <div className="ai-action-copy">
-                                      <strong>{act.label || act.title || act.category}</strong>
-                                      <span>
-                                        {[
-                                          act.planned_date || act.date,
-                                          act.time_of_day,
-                                          act.estimate_mins ? `${act.estimate_mins}m` : null,
-                                          act.amount_usd != null
-                                            ? `$${Number(act.amount_usd).toFixed(2)} ${act.direction ?? "out"}`
-                                            : null,
-                                          act.theme_name,
-                                        ]
-                                          .filter(Boolean)
-                                          .join(" · ")}
-                                      </span>
-                                    </div>
-                                  </div>
-                                  <Button
-                                    size="sm"
-                                    variant={done ? "ghost" : "secondary"}
-                                    disabled={done || applyAction.isPending}
-                                    onClick={() => void runAction(Number(m.id), aIdx, act)}
-                                  >
-                                    {done ? (
-                                      <>
-                                        <Icon name="check" size={13} /> Applied
-                                      </>
-                                    ) : (
-                                      "Apply"
-                                    )}
-                                  </Button>
-                                </div>
-                              );
-                            })}
-                          </div>
-                        </div>
-                      )}
-
-                      <div className="ai-msg-meta-bar">
-                        <div className="ai-msg-meta-info">
-                          {m.model && <span className="ai-model-tag">{String(m.model)}</span>}
-                          {usageLabel && <span className="ai-meta-sep">{usageLabel}</span>}
-                        </div>
-                        <div className="ai-msg-meta-actions">
-                          <button
-                            type="button"
-                            className="ai-msg-action-btn"
-                            onClick={() => speak(String(m.id), cleaned.reply)}
-                            title={speakingKey === String(m.id) ? "Stop speaking" : "Listen to reply"}
-                          >
-                            <Icon
-                              name={speakingKey === String(m.id) ? "volumeOff" : "volume"}
-                              size={13}
-                            />
-                            <span>{speakingKey === String(m.id) ? "Stop" : "Listen"}</span>
-                          </button>
-                          <button
-                            type="button"
-                            className="ai-msg-action-btn"
-                            onClick={() => void copyReply(String(m.id), cleaned.reply)}
-                            title="Copy reply"
-                          >
-                            <Icon name={copiedMsgId === String(m.id) ? "check" : "copy"} size={13} />
-                            <span>{copiedMsgId === String(m.id) ? "Copied" : "Copy"}</span>
-                          </button>
-                          {prevUserText && (
-                            <button
-                              type="button"
-                              className="ai-msg-action-btn"
-                              onClick={() => void sendMessage(prevUserText)}
-                              title="Regenerate response"
-                            >
-                              <Icon name="refresh" size={13} />
-                              <span>Retry</span>
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    </div>
+                  <div key={m.id} className="ai-turn ai-turn--user">
+                    <div className="ai-user-bubble">{rawContent}</div>
                   </div>
                 );
-              })}
-
-              {pendingUserPrompt && (
-                <>
-                  <div className="ai-turn ai-turn--user">
-                    <div className="ai-user-bubble">{pendingUserPrompt}</div>
-                  </div>
-                  <div className="ai-turn ai-turn--assistant">
-                    <div className="ai-assistant-avatar is-streaming" aria-hidden="true">
-                      <Icon name="sparkles" size={14} />
-                    </div>
-                    <div className="ai-assistant-body">
-                      {streamThought && (
-                        <details className="ai-thought-pill" open={!visibleStreamText}>
-                          <summary>
-                            <span className="ai-pulse-dot" />
-                            <span>Reasoning summary</span>
-                          </summary>
-                          <ScrollArea className="ai-thought-scroll">
-                            <div className="ai-thought-text">{streamThought}</div>
-                          </ScrollArea>
-                        </details>
-                      )}
-
-                      {visibleStreamText ? (
-                        <div className="ai-streaming-prose">
-                          <MarkdownRich text={visibleStreamText} />
-                          <span className="ai-caret" aria-hidden="true" />
-                        </div>
-                      ) : (
-                        <div className="ai-thinking-inline">
-                          <span className="ai-thinking-dots" aria-hidden="true">
-                            <i />
-                            <i />
-                            <i />
-                          </span>
-                          <span>Thinking with {activeModel}…</span>
-                        </div>
-                      )}
-
-                      {streamingHasActionsFence && (
-                        <div className="ai-preparing-actions">
-                          <Icon name="zap" size={13} />
-                          <span>Preparing one-click planner actions…</span>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                </>
-              )}
-            </div>
-          )}
-
-          {error && (
-            <Alert
-              type="error"
-              variant="soft"
-              title="Could not get a reply"
-              description={error}
-              actions={
-                lastFailedPrompt ? (
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    onClick={() => void sendMessage(lastFailedPrompt)}
-                  >
-                    <Icon name="refresh" size={13} /> Retry
-                  </Button>
-                ) : undefined
               }
-            />
-          )}
-        </div>
-      </ScrollArea>
 
-      <div className="ai-composer-dock">
-        <form
-          className="ai-composer-box ai-centered-col"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void sendMessage();
-          }}
-        >
-          {(listening || interim) && (
-            <div className="ai-interim-preview">
-              <span className="recording-dot" />
-              <span>{interim || "Listening… click the mic again to stop"}</span>
-            </div>
-          )}
+              return (
+                <div key={m.id} className="ai-turn">
+                  <div className="ai-assistant-avatar" aria-hidden="true">
+                    <Icon name="sparkles" size={14} weight="fill" />
+                  </div>
+                  <div className="ai-assistant-body">
+                    <MarkdownRich text={cleaned.reply} />
 
-          <textarea
-            ref={textareaRef}
-            className="ai-composer-input"
-            rows={1}
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey) {
-                e.preventDefault();
-                void sendMessage();
-              }
-            }}
-            placeholder={
-              connected
-                ? `Ask ${activeName} to plan your day, break down a goal, or check your habits…`
-                : "Connect an AI provider above to start coaching…"
+                    {actions.length > 0 && (
+                      <div className="ai-actions-box">
+                        <div className="ai-actions-head">
+                          <span className="eyebrow">PROPOSED ACTIONS</span>
+                          {remainingCount > 1 && (
+                            <Button
+                              size="sm"
+                              variant="primary"
+                              disabled={applyAction.isPending}
+                              onClick={() => void runAllActions(Number(m.id), actions)}
+                            >
+                              Apply all ({remainingCount})
+                            </Button>
+                          )}
+                        </div>
+                        {actions.map((act, aIdx) => {
+                          const done = Boolean(appliedKeys[`${m.id}-${aIdx}`]);
+                          return (
+                            <div className="ai-action-row" key={aIdx}>
+                              <div className="ai-action-meta">
+                                <ActionBadge type={act.type} />
+                                <div className="ai-action-copy">
+                                  <strong>{act.label || act.title || act.category}</strong>
+                                  <span className="num">
+                                    {[
+                                      act.planned_date || act.date,
+                                      act.time_of_day,
+                                      act.estimate_mins ? `${act.estimate_mins}m` : null,
+                                      act.amount_usd != null
+                                        ? `$${Number(act.amount_usd).toFixed(2)} ${act.direction ?? "out"}`
+                                        : null,
+                                      act.theme_name,
+                                    ]
+                                      .filter(Boolean)
+                                      .join(" · ")}
+                                  </span>
+                                </div>
+                              </div>
+                              <Button
+                                size="sm"
+                                variant={done ? "ghost" : "primary"}
+                                disabled={done || applyAction.isPending}
+                                onClick={() => void runAction(Number(m.id), aIdx, act)}
+                              >
+                                {done ? (
+                                  <>
+                                    <Icon name="check" size={12} weight="bold" /> Applied
+                                  </>
+                                ) : (
+                                  "Apply"
+                                )}
+                              </Button>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+
+                    <div className="ai-msg-meta-bar">
+                      <div className="ai-msg-meta-actions">
+                        <button
+                          type="button"
+                          className="ai-msg-action-btn"
+                          onClick={() => speak(String(m.id), cleaned.reply)}
+                        >
+                          <Icon name={speakingKey === String(m.id) ? "volumeOff" : "volume"} size={12} />
+                          <span>{speakingKey === String(m.id) ? "Stop" : "Listen"}</span>
+                        </button>
+                        <button
+                          type="button"
+                          className="ai-msg-action-btn"
+                          onClick={() => void copyReply(String(m.id), cleaned.reply)}
+                        >
+                          <Icon name={copiedMsgId === String(m.id) ? "check" : "copy"} size={12} />
+                          <span>{copiedMsgId === String(m.id) ? "Copied" : "Copy"}</span>
+                        </button>
+                        {prevUserText && (
+                          <button
+                            type="button"
+                            className="ai-msg-action-btn"
+                            onClick={() => void sendMessage(prevUserText)}
+                          >
+                            <Icon name="refresh" size={12} />
+                            <span>Retry</span>
+                          </button>
+                        )}
+                      </div>
+                      <span className="field-hint num" style={{ fontSize: 11 }}>
+                        {[m.model ? String(m.model) : null, usageLabel].filter(Boolean).join(" · ")}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+
+            {pendingUserPrompt && (
+              <>
+                <div className="ai-turn ai-turn--user">
+                  <div className="ai-user-bubble">{pendingUserPrompt}</div>
+                </div>
+                <div className="ai-turn">
+                  <div className="ai-assistant-avatar" aria-hidden="true">
+                    <Icon name="sparkles" size={14} weight="fill" />
+                  </div>
+                  <div className="ai-assistant-body">
+                    {visibleStreamText ? (
+                      <MarkdownRich text={visibleStreamText} />
+                    ) : (
+                      <span className="field-hint">Thinking with {activeProvider?.model}…</span>
+                    )}
+                  </div>
+                </div>
+              </>
+            )}
+          </div>
+        )}
+
+        {error && (
+          <Alert
+            type="error"
+            title="Could not get a reply"
+            description={error}
+            actions={
+              lastFailedPrompt ? (
+                <Button size="sm" variant="secondary" onClick={() => void sendMessage(lastFailedPrompt)}>
+                  <Icon name="refresh" size={12} /> Retry
+                </Button>
+              ) : undefined
             }
-            disabled={sending}
           />
+        )}
 
-          <div className="ai-composer-bar">
-            <div className="ai-composer-controls">
-              <div className="ai-model-select-wrap">
-                <SelectField
-                  value={activeProvider?.id ?? ""}
-                  onChange={setProvider}
-                  ariaLabel="AI provider"
-                  options={
-                    enabledProviders.length
-                      ? enabledProviders.map((p) => ({
-                          value: p.id,
-                          label: `${p.name}`,
-                        }))
-                      : [{ value: "", label: "No provider configured" }]
-                  }
-                />
+        <div className="ai-composer-dock">
+          <form
+            className="ai-inline-composer"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void sendMessage();
+            }}
+          >
+            <div className="ai-comp-head">
+              <div className="ai-comp-head-left">
+                <Icon name="sparkles" size={14} weight="fill" className="ai-island-sparkle" />
+                <span className="ai-comp-title">TNM AI</span>
+                {enabledProviders.length > 0 && (
+                  <select
+                    aria-label="Provider"
+                    className="ai-comp-model"
+                    value={activeProvider?.id ?? ""}
+                    onChange={(e) => setProvider(e.target.value)}
+                  >
+                    {enabledProviders.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name}
+                      </option>
+                    ))}
+                  </select>
+                )}
               </div>
               {activeProvider && (
-                <div className="ai-model-select-wrap">
+                <div style={{ width: 200 }}>
                   <ComboboxField
                     value={activeProvider.model}
                     onChange={setModel}
                     ariaLabel="Model"
-                    placeholder="Select model"
-                    options={[
-                      ...new Set([
-                        ...(activeProvider.discoveredModels ?? []),
-                        activeProvider.model,
-                      ]),
-                    ]
+                    options={[...new Set([...(activeProvider.discoveredModels ?? []), activeProvider.model])]
                       .filter(Boolean)
                       .map((m) => ({ value: m, label: m }))}
                   />
@@ -1297,136 +1003,78 @@ export function AiWorkspace({
               )}
             </div>
 
-            <div className="ai-composer-actions">
-              <button
-                type="button"
-                className={`ai-mic-btn${listening ? " is-listening" : ""}${transcribing ? " is-busy" : ""}`}
-                onClick={() => void startVoiceInput()}
-                aria-label={listening ? "Stop recording" : "Start voice input"}
-                title={listening ? "Stop recording" : "Speak to your coach"}
-                disabled={transcribing}
-              >
-                <Icon name={listening ? "micOff" : "mic"} size={15} />
-              </button>
-
-              {sending ? (
-                <button
-                  type="button"
-                  className="ai-send-circle is-stop"
-                  onClick={stopGeneration}
-                  aria-label="Stop generating"
-                  title="Stop generating"
-                >
-                  <Icon name="square" size={13} />
-                </button>
-              ) : (
-                <button
-                  type="submit"
-                  className="ai-send-circle"
-                  disabled={!input.trim() || !connected}
-                  aria-label="Send message"
-                  title="Send (Enter)"
-                >
-                  <Icon name="arrowUp" size={16} />
-                </button>
+            <div className="ai-comp-input-wrap">
+              {(listening || interim) && (
+                <div className="ai-comp-interim">
+                  <span className="recording-dot" />
+                  <span>{interim || "Listening…"}</span>
+                </div>
               )}
-            </div>
-          </div>
-        </form>
-        {!compact && (
-          <div className="ai-composer-foot ai-centered-col">
-            {transcribing
-              ? "Transcribing voice input…"
-              : "Synced with your local tasks, goals, time, money & routines · Shift+Enter for new line"}
-          </div>
-        )}
-      </div>
-
-      <AddProviderModal
-        open={setupOpen}
-        onClose={() => setSetupOpen(false)}
-        onConnected={() => void qc.invalidateQueries({ queryKey: ["ai_config"] })}
-      />
-    </div>
-  );
-}
-
-function AiUsageInline() {
-  const { data: usage } = useAiUsage();
-  const maxDaily = Math.max(1, ...(usage?.daily_7d ?? []).map((d) => d.total_tokens));
-  return (
-    <div className="ai-usage-inline">
-      <div className="ai-usage-stats">
-        <div className="ai-usage-stat">
-          <span className="stat-label">Today</span>
-          <strong>{fmtTokens(usage?.today.total_tokens ?? 0)}</strong>
-          <span className="field-hint">{usage?.today.requests ?? 0} calls</span>
-        </div>
-        <div className="ai-usage-stat">
-          <span className="stat-label">This month</span>
-          <strong>{fmtTokens(usage?.month.total_tokens ?? 0)}</strong>
-          <span className="field-hint">
-            of {fmtTokens(usage?.monthly_token_budget ?? 0)} budget
-          </span>
-        </div>
-      </div>
-      <div className="ai-spark-chart" aria-label="Tokens used over the last 7 days">
-        {(usage?.daily_7d ?? []).map((day) => (
-          <div className="ai-spark-col" key={day.date}>
-            <div className="ai-spark-bar-wrap">
-              <div
-                className="ai-spark-bar"
-                style={{ height: `${Math.max(3, Math.round((day.total_tokens / maxDaily) * 100))}%` }}
-                title={`${day.date}: ${day.total_tokens.toLocaleString()} tokens`}
+              <textarea
+                ref={textareaRef}
+                rows={2}
+                className="ai-comp-textarea"
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && !e.shiftKey) {
+                    e.preventDefault();
+                    void sendMessage();
+                  }
+                }}
+                placeholder={
+                  connected
+                    ? `Ask ${activeProvider?.name} to plan your day, break down a goal, or check your habits…`
+                    : "Connect an AI provider above to start coaching…"
+                }
+                disabled={sending}
               />
             </div>
-            <span className="ai-spark-label">{day.date.slice(8)}</span>
-          </div>
-        ))}
-      </div>
-      {(usage?.by_model.length ?? 0) > 0 && (
-        <div className="ai-model-breakdown">
-          {usage!.by_model.map((row) => (
-            <div className="ai-model-row" key={row.model}>
-              <span className="ai-model-name">{row.model}</span>
-              <span className="field-hint">{row.requests} calls</span>
-              <strong>{fmtTokens(row.total_tokens)}</strong>
+
+            <div className="ai-comp-foot">
+              <div className="ai-comp-foot-left">
+                <button
+                  type="button"
+                  className={`ai-comp-voice-btn${listening ? " is-listening" : ""}`}
+                  onClick={() => void startVoiceInput()}
+                  disabled={transcribing}
+                >
+                  <Icon name={listening ? "micOff" : "mic"} size={12} />
+                  <span>{listening ? "Stop" : transcribing ? "Transcribing…" : "Voice"}</span>
+                </button>
+              </div>
+              <div className="ai-comp-foot-right">
+                <span className="ai-comp-hint">Shift+Enter for new line</span>
+                {sending ? (
+                  <button
+                    type="button"
+                    className="ai-comp-send is-stop"
+                    aria-label="Stop"
+                    onClick={() => abortRef.current?.abort()}
+                  >
+                    <Icon name="square" size={11} weight="fill" />
+                  </button>
+                ) : (
+                  <button
+                    type="submit"
+                    className="ai-comp-send"
+                    aria-label="Send"
+                    disabled={!input.trim() || !connected}
+                  >
+                    <Icon name="arrowUp" size={13} weight="bold" />
+                  </button>
+                )}
+              </div>
             </div>
-          ))}
+          </form>
         </div>
-      )}
-    </div>
-  );
-}
 
-export function AiPage() {
-  return (
-    <section className="ai-page-canvas">
-      <AiWorkspace />
-    </section>
-  );
-}
-
-export function AiDrawer() {
-  const { open, request, closeAi, clearRequest } = useAiDrawer();
-  return (
-    <Drawer
-      open={open}
-      onClose={closeAi}
-      side="right"
-      size="lg"
-      showClose
-      title="AI Coach"
-      description="Grounded in your local workspace, powered by your own provider"
-      className="ai-drawer"
-    >
-      <AiWorkspace
-        compact
-        initialPrompt={request?.prompt}
-        extraContext={request?.extraContext}
-        autoSend={request?.autoSend}
-        onConsumeRequest={clearRequest}
-      />
-    </Drawer>
+        <AddProviderModal
+          open={setupOpen}
+          onClose={() => setSetupOpen(false)}
+          onConnected={() => void qc.invalidateQueries({ queryKey: ["ai_config"] })}
+        />
+      </div>
+    </PageShell>
   );
 }
