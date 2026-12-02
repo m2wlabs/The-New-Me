@@ -1,4 +1,5 @@
 import { Component, type ReactNode } from "react";
+import ScrollArea from "./ScrollArea";
 
 /**
  * Without a boundary, any render-time exception unmounts the whole React tree and
@@ -24,7 +25,9 @@ export default class ErrorBoundary extends Component<{ children: ReactNode }, { 
         <div className="crash-card">
           <h1>My Planner hit a problem</h1>
           <p>Nothing was lost — tasks, time and money are still in the local database.</p>
-          <pre>{error.message || String(error)}</pre>
+          <ScrollArea className="crash-pre-scroll" horizontal>
+            <pre>{error.message || String(error)}</pre>
+          </ScrollArea>
           <div className="crash-actions">
             <button className="btn btn-primary" onClick={() => this.setState({ error: null })}>
               Try again

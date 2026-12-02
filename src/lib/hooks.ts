@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useToast } from "../components/ui";
 import * as api from "./api";
 import {
@@ -225,6 +225,58 @@ export function useApplyAiAction() {
   });
 }
 
+export interface TimerSessionState {
+  taskId: number;
+  accumulatedMs: number;
+  paused: boolean;
+}
+
+const TIMER_SESSION_KEY = "tnm-timer-session";
+const timerSessionListeners = new Set<() => void>();
+
+function readStoredTimerSession(): TimerSessionState | null {
+  if (typeof localStorage === "undefined") return null;
+  try {
+    const raw = localStorage.getItem(TIMER_SESSION_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<TimerSessionState>;
+    if (typeof parsed.taskId === "number" && Number.isFinite(parsed.taskId)) {
+      return {
+        taskId: parsed.taskId,
+        accumulatedMs: typeof parsed.accumulatedMs === "number" ? Math.max(0, parsed.accumulatedMs) : 0,
+        paused: Boolean(parsed.paused),
+      };
+    }
+  } catch {
+    /* ignore */
+  }
+  return null;
+}
+
+let currentTimerSession: TimerSessionState | null = readStoredTimerSession();
+
+function setTimerSession(next: TimerSessionState | null) {
+  currentTimerSession = next;
+  if (typeof localStorage !== "undefined") {
+    if (next) localStorage.setItem(TIMER_SESSION_KEY, JSON.stringify(next));
+    else localStorage.removeItem(TIMER_SESSION_KEY);
+  }
+  timerSessionListeners.forEach((l) => l());
+}
+
+function subscribeTimerSession(listener: () => void) {
+  timerSessionListeners.add(listener);
+  return () => timerSessionListeners.delete(listener);
+}
+
+export function useTimerSession() {
+  return useSyncExternalStore(
+    subscribeTimerSession,
+    () => currentTimerSession,
+    () => null,
+  );
+}
+
 export function useTimer() {
   const qc = useQueryClient();
   const { toast } = useToast();
@@ -241,11 +293,50 @@ export function useTimer() {
     mutationFn: (taskId: number) => api.startTimer(taskId),
     onMutate: async (taskId: number) => {
       await qc.cancelQueries({ queryKey: ["time_entries"] });
-      const now = new Date().toISOString();
-      qc.setQueryData<api.Row[]>(["time_entries"], (prev = []) => [
-        ...prev.map((e) => (e.end_utc == null ? { ...e, end_utc: now } : e)),
-        { id: -Date.now(), task_id: taskId, start_utc: now, end_utc: null },
+      const prev = qc.getQueryData<api.Row[]>(["time_entries"]) ?? [];
+      const running = prev.find((e) => e.end_utc == null);
+      const nowMs = Date.now();
+      const now = new Date(nowMs).toISOString();
+      const keptAcc =
+        currentTimerSession && currentTimerSession.taskId === taskId
+          ? currentTimerSession.paused
+            ? currentTimerSession.accumulatedMs
+            : currentTimerSession.accumulatedMs +
+              (running && Number(running.task_id) === taskId
+                ? Math.max(0, nowMs - new Date(String(running.start_utc)).getTime())
+                : 0)
+          : 0;
+      setTimerSession({ taskId, accumulatedMs: keptAcc, paused: false });
+      qc.setQueryData<api.Row[]>(["time_entries"], (rows = []) => [
+        ...rows.map((e) => (e.end_utc == null ? { ...e, end_utc: now } : e)),
+        { id: -nowMs, task_id: taskId, start_utc: now, end_utc: null },
       ]);
+    },
+    onSuccess: refresh,
+    onError,
+  });
+  const pause = useMutation({
+    mutationFn: () => api.stopTimer(),
+    onMutate: async () => {
+      await qc.cancelQueries({ queryKey: ["time_entries"] });
+      const rows = qc.getQueryData<api.Row[]>(["time_entries"]) ?? [];
+      const running = rows.find((e) => e.end_utc == null);
+      const nowMs = Date.now();
+      const now = new Date(nowMs).toISOString();
+      if (running) {
+        const taskId = Number(running.task_id);
+        const segMs = Math.max(0, nowMs - new Date(String(running.start_utc)).getTime());
+        const baseAcc =
+          currentTimerSession && currentTimerSession.taskId === taskId
+            ? currentTimerSession.accumulatedMs
+            : 0;
+        setTimerSession({ taskId, accumulatedMs: baseAcc + segMs, paused: true });
+      } else if (currentTimerSession) {
+        setTimerSession({ ...currentTimerSession, paused: true });
+      }
+      qc.setQueryData<api.Row[]>(["time_entries"], (prev = []) =>
+        prev.map((e) => (e.end_utc == null ? { ...e, end_utc: now } : e)),
+      );
     },
     onSuccess: refresh,
     onError,
@@ -253,6 +344,7 @@ export function useTimer() {
   const stop = useMutation({
     mutationFn: () => api.stopTimer(),
     onMutate: async () => {
+      setTimerSession(null);
       await qc.cancelQueries({ queryKey: ["time_entries"] });
       const now = new Date().toISOString();
       qc.setQueryData<api.Row[]>(["time_entries"], (prev = []) =>
@@ -262,7 +354,7 @@ export function useTimer() {
     onSuccess: refresh,
     onError,
   });
-  return { start, stop };
+  return { start, pause, stop };
 }
 
 /** Captures a cleanly filtered weekly snapshot for the Monday..Sunday of `weekStart`. */

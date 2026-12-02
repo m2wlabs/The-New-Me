@@ -123,7 +123,13 @@ export default function CScrollbar({
       const travel = travelOf(track!, thumb!, vertical);
       if (travel <= 0) return;
       const offset = Math.min(travel, Math.max(0, pointerWithinTrack(event) - grabRef.current));
-      onScrollRef.current((offset / travel) * boundsRef.current);
+      const pos =
+        offset >= travel - 0.5
+          ? boundsRef.current
+          : offset <= 0.5
+            ? 0
+            : (offset / travel) * boundsRef.current;
+      onScrollRef.current(pos);
     }
 
     function onPointerUp() {

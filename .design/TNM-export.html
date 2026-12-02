@@ -1,0 +1,1795 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <script>
+      tailwind = { config: { corePlugins: { preflight: false } } };
+    </script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Bai+Jamjuree%3Awght%40400%3B500%3B600&family=Inter%3Awght%40100..900&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      *, ::before, ::after {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+      }
+    </style>
+
+    <style>
+      body {
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+    </style>
+  </head>
+  <body style="background-color: #FFFFFF">
+    <div
+      data-pencil-name="Today — Minimal Redesign"
+      class="box-border w-[1440px] h-[960px] flex flex-col gap-0 justify-start items-start bg-[#FFFFFF] [border:1px_solid_#EAE8E3] rounded-[12px] overflow-hidden relative"
+    >
+      <div
+        data-pencil-name="Title Bar"
+        class="[box-sizing:content-box] w-[1440px] h-[39.5px] shrink-0 flex flex-row gap-[16px] p-[0px_14px] justify-start items-center bg-[#FFFFFF] [border-width:0px_0px_1px_0px] [border-style:solid] [border-color:#EAE8E3] [margin:0px_0px_-0.5px_0px] relative [z-index:0]"
+      >
+        <div
+          data-pencil-name="Title Bar Left"
+          class="box-border [flex:1_1_0] h-fit flex flex-row gap-[10px] justify-start items-center"
+        >
+          <div
+            data-pencil-name="TNM Brand Mark"
+            class="box-border w-[22px] shrink-0 h-[22px] overflow-hidden relative"
+          >
+            <svg
+              viewBox="0 0 16.816 18.902"
+              preserveAspectRatio="none"
+              xmlns="http://www.w3.org/2000/svg"
+              class="box-border w-[16.816px] h-[18.902px] absolute left-[2.925px] top-[1.598px] overflow-visible [z-index:0]"
+            >
+              <path
+                d="M16.589 .006l.083-.006c.137 .176 .15 2.023 .142 2.371-.101 4.555-2.001 8.884-5.286 12.041-3.082 2.986-7.238 4.603-11.528 4.484 .654-.311 1.085-.584 1.678-.982 .74-.51 1.431-1.086 2.066-1.722 1.12-1.139 2.045-2.455 2.738-3.894 .459-.942 .382-1.006 .378-2.035l-.003-1.848c.637-.221 1.298-.441 1.926-.679 .255 .284 .604 .784 .839 1.103l1.372 1.855c-.021-2.196 .016-4.397-.01-6.595 1.708-2.134 3.048-3.127 5.605-4.093z"
+                fill="#d95d39"
+              />
+            </svg>
+            <svg
+              viewBox="0 0 15.846 18.594"
+              preserveAspectRatio="none"
+              xmlns="http://www.w3.org/2000/svg"
+              class="box-border w-[15.846px] h-[18.594px] absolute left-[2.259px] top-[1.5px] overflow-visible [z-index:1]"
+            >
+              <path
+                d="M14.767 .016c.332-.024 .741-.014 1.079-.014l-.122 .059c-3.04 1.493-5.231 3.931-6.331 7.157-.345 .142-.838 .293-1.202 .418-.742 .258-1.485 .512-2.229 .761l-.001 4.883c-1.49 2.372-3.346 4.185-5.954 5.314-.022-.701 .01-1.403 .098-2.099 .287-2.75 1.495-5.025 3.186-7.153-.85 .322-1.715 .598-2.573 .898 .747-1.898 1.558-3.336 2.933-4.87 2.848-3.19 6.847-5.116 11.116-5.354z"
+                fill="#191816"
+              />
+            </svg>
+          </div>
+          <div
+            data-pencil-name="Brand Wordmark"
+            class="text-[13.5px]/[normal] box-border text-[#191816] font-[Inter,system-ui,sans-serif] font-bold tracking-[0.8px] text-left [white-space:nowrap]"
+          >
+            TNM
+          </div>
+          <div
+            data-pencil-name="Left Divider"
+            class="box-border w-[1px] shrink-0 h-[14px] bg-[#EAE8E3]"
+          ></div>
+          <div
+            data-pencil-name="Toggle Left Sidebar"
+            class="box-border w-[26px] shrink-0 h-[26px] flex flex-row gap-0 justify-center items-center bg-[#F1F0EC] rounded-[6px]"
+          >
+            <svg
+              data-pencil-name="Left Sidebar Icon"
+              viewBox="0 0 14 14"
+              preserveAspectRatio="xMidYMid meet"
+              data-icon-name="sidebar-simple"
+              data-icon-set="phosphor"
+              xmlns="http://www.w3.org/2000/svg"
+              class="box-border w-[14px] shrink-0 h-[14px] overflow-visible"
+            >
+              <path
+                d="M11.813 2.188h-9.625q-.383 0-.629 .246-.246 .246-.246 .629v7.875q0 .382 .246 .628 .246 .247 .629 .247h9.625q.382 0 .628-.247 .247-.246 .247-.628v-7.875q0-.383-.247-.629-.246-.246-.628-.246zM2.188 3.063h2.187v7.875h-2.187zM11.813 10.938h-6.563v-7.875h6.563z"
+                fill="#191816"
+              />
+            </svg>
+          </div>
+          <div
+            data-pencil-name="Title Bar Page"
+            class="text-[12.5px]/[normal] box-border text-[#96928A] font-[Inter,system-ui,sans-serif] font-medium text-left [white-space:nowrap]"
+          >
+            Today
+          </div>
+        </div>
+        <div
+          data-pencil-name="Dynamic Island Timer"
+          class="box-border w-fit shrink-0 h-[28px] flex flex-row gap-[8px] p-[0px_5px_0px_10px] justify-start items-center bg-[#191816] rounded-[999px]"
+        >
+          <div
+            data-pencil-name="Island Live Pulse"
+            class="box-border w-[12px] shrink-0 h-[12px] relative"
+          >
+            <div
+              data-pencil-name="Pulse Halo"
+              class="box-border w-[12px] h-[12px] absolute left-0 top-0 bg-[#D95D3944] rounded-[50%] [z-index:0]"
+            ></div>
+            <div
+              data-pencil-name="Pulse Core"
+              class="box-border w-[6px] h-[6px] absolute left-[3px] top-[3px] bg-[#D95D39] rounded-[50%] [z-index:1]"
+            ></div>
+          </div>
+          <div
+            data-pencil-name="Island Task Title"
+            class="text-[11.5px]/[normal] box-border text-[#F5F3EF] font-[Inter,system-ui,sans-serif] font-medium text-left [white-space:nowrap]"
+          >
+            Verify voice input &amp; AI switching
+          </div>
+          <div
+            data-pencil-name="Island Divider"
+            class="box-border w-[1px] shrink-0 h-[12px] bg-[#3A3733]"
+          ></div>
+          <div
+            data-pencil-name="Island Time"
+            class="text-[11.5px]/[normal] box-border text-[#FFFFFF] font-['Bai_Jamjuree',system-ui,sans-serif] font-semibold tracking-[-0.2px] text-left [white-space:nowrap]"
+          >
+            00:42:18
+          </div>
+          <div
+            data-pencil-name="Island Stop Button"
+            class="box-border w-[19px] shrink-0 h-[19px] flex flex-row gap-0 justify-center items-center bg-[#D95D39] rounded-[999px]"
+          >
+            <svg
+              data-pencil-name="Island Stop Icon"
+              viewBox="0 0 9 9"
+              preserveAspectRatio="xMidYMid meet"
+              data-icon-name="stop"
+              data-icon-set="phosphor"
+              xmlns="http://www.w3.org/2000/svg"
+              class="box-border w-[9px] shrink-0 h-[9px] overflow-visible"
+            >
+              <path
+                d="M6.926 7.453h-4.852q-.211 0-.369-.158-.158-.158-.158-.369v-4.852q0-.211 .158-.369 .158-.158 .369-.158h4.852q.211 0 .369 .158 .158 .158 .158 .369v4.852q0 .211-.158 .369-.158 .158-.369 .158zM2.109 6.891h4.782v-4.782h-4.782z"
+                fill="#ffffff"
+              />
+            </svg>
+          </div>
+        </div>
+        <div
+          data-pencil-name="Title Bar Right"
+          class="box-border [flex:1_1_0] h-fit flex flex-row gap-[10px] justify-end items-center"
+        >
+          <div
+            data-pencil-name="Notifications Button"
+            class="box-border w-[26px] shrink-0 h-[26px] rounded-[6px] relative"
+          >
+            <svg
+              data-pencil-name="Bell Icon"
+              viewBox="0 0 15 15"
+              preserveAspectRatio="xMidYMid meet"
+              data-icon-name="bell"
+              data-icon-set="phosphor"
+              xmlns="http://www.w3.org/2000/svg"
+              class="box-border w-[15px] h-[15px] absolute left-[5.5px] top-[5.5px] overflow-visible [z-index:0]"
+            >
+              <path
+                d="M12.949 10.313q-.761-1.348-.761-3.75v-.411q0-1.289-.645-2.373-.645-1.084-1.699-1.728-1.055-.645-2.285-.645h-.059q-.937 0-1.787 .352-.85 .351-1.524 1.025-.673 .674-1.025 1.524-.351 .849-.351 1.787v.469q0 2.402-.762 3.75-.117 .234-.117 .468 0 .235 .117 .469 .117 .234 .351 .352 .235 .117 .469 .117h2.285q0 .996 .674 1.67 .674 .674 1.67 .674 .996 0 1.67-.674 .674-.674 .674-1.67h2.285q.234 0 .469-.117 .234-.118 .351-.352 .117-.234 .117-.469 0-.234-.117-.468zM7.5 13.125q-.586 0-.996-.41-.41-.41-.41-.996h2.812q0 .586-.41 .996-.41 .41-.996 .41zM2.871 10.781q.879-1.523 .879-4.218v-.469q0-.762 .293-1.436 .293-.674 .82-1.201 .528-.527 1.201-.82 .674-.293 1.436-.293h.059q.996 0 1.845 .527 .85 .527 1.348 1.377 .498 .85 .498 1.904v.411q0 2.695 .879 4.218z"
+                fill="#5f5c56"
+              />
+            </svg>
+            <div
+              data-pencil-name="Unread Dot"
+              class="box-border w-[5.5px] h-[5.5px] absolute left-[17px] top-[4.5px] bg-[#C4322B] [outline:1.5px_solid_#FFFFFF] [outline-offset:-0.75px] rounded-[50%] [z-index:1]"
+            ></div>
+          </div>
+          <div
+            data-pencil-name="User Avatar"
+            class="box-border w-[24px] shrink-0 h-[24px] flex flex-row gap-0 justify-center items-center bg-[#ECEAE4] rounded-[999px]"
+          >
+            <div
+              data-pencil-name="Avatar Initials"
+              class="text-[10px]/[normal] box-border text-[#191816] font-[Inter,system-ui,sans-serif] font-semibold text-left [white-space:nowrap]"
+            >
+              NM
+            </div>
+          </div>
+          <div
+            data-pencil-name="Right Divider"
+            class="box-border w-[1px] shrink-0 h-[14px] bg-[#EAE8E3]"
+          ></div>
+          <div
+            data-pencil-name="Toggle Right Rail"
+            class="box-border w-[26px] shrink-0 h-[26px] flex flex-row gap-0 justify-center items-center bg-[#F1F0EC] rounded-[6px]"
+          >
+            <div class="box-border relative w-[14px] h-[14px] shrink-0">
+              <svg
+                data-pencil-name="Right Rail Icon"
+                viewBox="0 0 14 14"
+                preserveAspectRatio="xMidYMid meet"
+                data-icon-name="sidebar-simple"
+                data-icon-set="phosphor"
+                xmlns="http://www.w3.org/2000/svg"
+                class="box-border w-[14px] h-[14px] [transform:scaleX(-1)] [transform-origin:top_left] absolute left-[14px] top-0 overflow-visible"
+              >
+                <path
+                  d="M11.813 2.188h-9.625q-.383 0-.629 .246-.246 .246-.246 .629v7.875q0 .382 .246 .628 .246 .247 .629 .247h9.625q.382 0 .628-.247 .247-.246 .247-.628v-7.875q0-.383-.247-.629-.246-.246-.628-.246zM2.188 3.063h2.187v7.875h-2.187zM11.813 10.938h-6.563v-7.875h6.563z"
+                  fill="#191816"
+                />
+              </svg>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div
+        data-pencil-name="App Body"
+        class="box-border w-full [flex:1_1_0] flex flex-row gap-0 justify-start items-start relative [z-index:1]"
+      >
+        <div
+          data-pencil-name="Sidebar"
+          class="[box-sizing:content-box] w-[223.5px] shrink-0 h-[920px] flex flex-col gap-[12px] p-[14px_12px] justify-start items-start bg-[#F8F7F5] [border-width:0px_1px_0px_0px] [border-style:solid] [border-color:#EAE8E3] [margin:0px_-0.5px_0px_0px]"
+        >
+          <div
+            data-pencil-name="Navigation"
+            class="box-border w-full [flex:1_1_0] flex flex-col gap-[2px] justify-start items-start"
+          >
+            <div
+              data-pencil-name="Nav Today"
+              class="box-border w-full h-[34px] shrink-0 flex flex-row gap-[10px] p-[0px_10px] justify-start items-center bg-[#ECEAE4] rounded-[8px]"
+            >
+              <svg
+                data-pencil-name="Nav Icon"
+                viewBox="0 0 16 16"
+                preserveAspectRatio="xMidYMid meet"
+                data-icon-name="squares-four"
+                data-icon-set="phosphor"
+                xmlns="http://www.w3.org/2000/svg"
+                class="box-border w-[16px] shrink-0 h-[16px] overflow-visible"
+              >
+                <path
+                  d="M7 2.5h-4q-.187 0-.344 .156-.156 .157-.156 .344v4q0 .188 .156 .344 .157 .156 .344 .156h4q.188 0 .344-.156 .156-.156 .156-.344v-4q0-.187-.156-.344-.156-.156-.344-.156zM6.5 6.5h-3v-3h3zM13 2.5h-4q-.187 0-.344 .156-.156 .157-.156 .344v4q0 .188 .156 .344 .157 .156 .344 .156h4q.188 0 .344-.156 .156-.156 .156-.344v-4q0-.187-.156-.344-.156-.156-.344-.156zM12.5 6.5h-3v-3h3zM7 8.5h-4q-.187 0-.344 .156-.156 .157-.156 .344v4q0 .188 .156 .344 .157 .156 .344 .156h4q.188 0 .344-.156 .156-.156 .156-.344v-4q0-.187-.156-.344-.156-.156-.344-.156zM6.5 12.5h-3v-3h3zM13 8.5h-4q-.187 0-.344 .156-.156 .157-.156 .344v4q0 .188 .156 .344 .157 .156 .344 .156h4q.188 0 .344-.156 .156-.156 .156-.344v-4q0-.187-.156-.344-.156-.156-.344-.156zM12.5 12.5h-3v-3h3z"
+                  fill="#191816"
+                />
+              </svg>
+              <div
+                data-pencil-name="Nav Label"
+                class="text-[13.5px]/[normal] box-border [flex:1_1_0] text-[#191816] font-[Inter,system-ui,sans-serif] font-semibold text-left"
+              >
+                Today
+              </div>
+              <div
+                data-pencil-name="Nav Badge"
+                class="text-[11.5px]/[normal] box-border text-[#5F5C56] font-['Bai_Jamjuree',system-ui,sans-serif] font-medium text-left [white-space:nowrap]"
+              >
+                4
+              </div>
+            </div>
+            <div
+              data-pencil-name="Nav Routines"
+              class="box-border w-full h-[34px] shrink-0 flex flex-row gap-[10px] p-[0px_10px] justify-start items-center rounded-[8px]"
+            >
+              <svg
+                data-pencil-name="Nav Icon"
+                viewBox="0 0 16 16"
+                preserveAspectRatio="xMidYMid meet"
+                data-icon-name="repeat"
+                data-icon-set="phosphor"
+                xmlns="http://www.w3.org/2000/svg"
+                class="box-border w-[16px] shrink-0 h-[16px] overflow-visible"
+              >
+                <path
+                  d="M1.5 8q0-1.25 .594-2.281 .594-1.031 1.625-1.625 1.031-.594 2.281-.594h6.813l-.688-.625q-.125-.187-.094-.375 .032-.187 .157-.312 .125-.125 .312-.157 .188-.031 .375 .094l1.5 1.5q.125 .188 .125 .375 0 .188-.125 .375l-1.5 1.5q-.187 .125-.375 .125-.187 0-.344-.156-.156-.156-.156-.344 0-.187 .125-.375l.688-.625h-6.813q-.937 0-1.75 .469-.812 .469-1.281 1.281-.469 .813-.469 1.75 0 .188-.156 .344-.156 .156-.344 .156-.187 0-.344-.156-.156-.156-.156-.344zM14 7.5q-.187 0-.344 .156-.156 .157-.156 .344 0 .938-.469 1.75-.468 .813-1.281 1.281-.812 .469-1.75 .469h-6.812l.687-.625q.125-.187 .094-.375-.031-.187-.156-.312-.125-.125-.313-.157-.187-.031-.375 .094l-1.5 1.5q-.125 .188-.125 .375 0 .188 .125 .375l1.5 1.5q.188 .125 .375 .125 .188 0 .344-.156 .156-.156 .156-.344 0-.187-.125-.375l-.687-.625h6.812q1.25 0 2.281-.594 1.032-.593 1.625-1.625 .594-1.031 .594-2.281 0-.187-.156-.344-.156-.156-.344-.156z"
+                  fill="#96928a"
+                />
+              </svg>
+              <div
+                data-pencil-name="Nav Label"
+                class="text-[13.5px]/[normal] box-border [flex:1_1_0] text-[#5F5C56] font-[Inter,system-ui,sans-serif] font-medium text-left"
+              >
+                Routines
+              </div>
+              <div
+                data-pencil-name="Nav Badge"
+                class="text-[11.5px]/[normal] box-border text-[#96928A] font-['Bai_Jamjuree',system-ui,sans-serif] font-medium text-left [white-space:nowrap]"
+              ></div>
+            </div>
+            <div
+              data-pencil-name="Nav Goals"
+              class="box-border w-full h-[34px] shrink-0 flex flex-row gap-[10px] p-[0px_10px] justify-start items-center rounded-[8px]"
+            >
+              <svg
+                data-pencil-name="Nav Icon"
+                viewBox="0 0 16 16"
+                preserveAspectRatio="xMidYMid meet"
+                data-icon-name="target"
+                data-icon-set="phosphor"
+                xmlns="http://www.w3.org/2000/svg"
+                class="box-border w-[16px] shrink-0 h-[16px] overflow-visible"
+              >
+                <path
+                  d="M13.875 5.188q.875 1.875 .531 3.906-.343 2.031-1.781 3.469-.937 .937-2.125 1.437-1.187 .5-2.5 .5-1.312 0-2.5-.5-1.187-.5-2.094-1.406-.906-.906-1.406-2.094-.5-1.187-.5-2.5 0-1.312 .5-2.5 .5-1.187 1.375-2.062 1.188-1.188 2.781-1.657 1.594-.468 3.188-.125 1.594 .344 2.906 1.407l1.375-1.438q.188-.125 .375-.094 .188 .032 .313 .157 .125 .125 .156 .312 .031 .188-.094 .375l-6 6q-.187 .125-.375 .125-.187 0-.344-.156-.156-.156-.156-.344 0-.187 .125-.375l1.75-1.687q-.75-.5-1.594-.438-.843 .063-1.5 .656-.656 .594-.781 1.469-.125 .875 .313 1.625 .437 .75 1.25 1.094 .812 .344 1.656 .094 .844-.25 1.344-.969 .5-.719 .437-1.594 0-.25 .125-.406 .125-.156 .344-.156 .219 0 .375 .125 .156 .125 .156 .375 .063 1.187-.656 2.218-.719 1.032-1.906 1.344-1.188 .313-2.313-.156-1.125-.469-1.719-1.563-.593-1.093-.343-2.281 .25-1.187 1.156-2 .906-.812 2.156-.875 1.25-.062 2.188 .688l1.437-1.438q-1.062-.875-2.375-1.125-1.312-.25-2.625 .094-1.312 .344-2.312 1.312-1 .969-1.407 2.282-.406 1.312-.187 2.625 .219 1.312 1.062 2.406 .844 1.094 2.094 1.656 1.25 .563 2.594 .469 1.344-.094 2.531-.813 1.188-.718 1.875-1.875 .688-1.156 .75-2.531 .063-1.375-.562-2.625-.063-.187 0-.375 .062-.187 .25-.281 .187-.094 .375-.031 .187 .062 .312 .25z"
+                  fill="#96928a"
+                />
+              </svg>
+              <div
+                data-pencil-name="Nav Label"
+                class="text-[13.5px]/[normal] box-border [flex:1_1_0] text-[#5F5C56] font-[Inter,system-ui,sans-serif] font-medium text-left"
+              >
+                Goals
+              </div>
+              <div
+                data-pencil-name="Nav Badge"
+                class="text-[11.5px]/[normal] box-border text-[#96928A] font-['Bai_Jamjuree',system-ui,sans-serif] font-medium text-left [white-space:nowrap]"
+              ></div>
+            </div>
+            <div
+              data-pencil-name="Nav Money"
+              class="box-border w-full h-[34px] shrink-0 flex flex-row gap-[10px] p-[0px_10px] justify-start items-center rounded-[8px]"
+            >
+              <svg
+                data-pencil-name="Nav Icon"
+                viewBox="0 0 16 16"
+                preserveAspectRatio="xMidYMid meet"
+                data-icon-name="wallet"
+                data-icon-set="phosphor"
+                xmlns="http://www.w3.org/2000/svg"
+                class="box-border w-[16px] shrink-0 h-[16px] overflow-visible"
+              >
+                <path
+                  d="M13.5 4.5h-10q-.187 0-.344-.156-.156-.156-.156-.344 0-.187 .156-.344 .157-.156 .344-.156h8.5q.188 0 .344-.156 .156-.156 .156-.344 0-.187-.156-.344-.156-.156-.344-.156h-8.5q-.625 0-1.062 .438-.438 .437-.438 1.062v8q0 .625 .438 1.063 .437 .437 1.062 .437h10q.438 0 .719-.281 .281-.281 .281-.719v-7q0-.437-.281-.719-.281-.281-.719-.281zM13.5 12.5h-10q-.187 0-.344-.156-.156-.156-.156-.344v-6.562q.25 .062 .5 .062h10zM10.5 9q0-.312 .219-.531 .219-.219 .531-.219 .313 0 .531 .219 .219 .219 .219 .531 0 .313-.219 .531-.218 .219-.531 .219-.312 0-.531-.219-.219-.218-.219-.531z"
+                  fill="#96928a"
+                />
+              </svg>
+              <div
+                data-pencil-name="Nav Label"
+                class="text-[13.5px]/[normal] box-border [flex:1_1_0] text-[#5F5C56] font-[Inter,system-ui,sans-serif] font-medium text-left"
+              >
+                Money
+              </div>
+              <div
+                data-pencil-name="Nav Badge"
+                class="text-[11.5px]/[normal] box-border text-[#96928A] font-['Bai_Jamjuree',system-ui,sans-serif] font-medium text-left [white-space:nowrap]"
+              ></div>
+            </div>
+            <div
+              data-pencil-name="Nav Reports"
+              class="box-border w-full h-[34px] shrink-0 flex flex-row gap-[10px] p-[0px_10px] justify-start items-center rounded-[8px]"
+            >
+              <svg
+                data-pencil-name="Nav Icon"
+                viewBox="0 0 16 16"
+                preserveAspectRatio="xMidYMid meet"
+                data-icon-name="chart-bar"
+                data-icon-set="phosphor"
+                xmlns="http://www.w3.org/2000/svg"
+                class="box-border w-[16px] shrink-0 h-[16px] overflow-visible"
+              >
+                <path
+                  d="M14.25 12.5h-.5v-10q0-.187-.156-.344-.156-.156-.344-.156h-3.5q-.187 0-.344 .156-.156 .157-.156 .344v2.5h-3q-.187 0-.344 .156-.156 .157-.156 .344v2.5h-3q-.187 0-.344 .156-.156 .157-.156 .344v4h-.5q-.187 0-.344 .156-.156 .157-.156 .344 0 .188 .156 .344 .157 .156 .344 .156h12.5q.188 0 .344-.156 .156-.156 .156-.344 0-.187-.156-.344-.156-.156-.344-.156zM6.75 6h2.5v6.5h-2.5zM3.25 9h2.5v3.5h-2.5zM10.25 12.5v-9.5h2.5v9.5z"
+                  fill="#96928a"
+                />
+              </svg>
+              <div
+                data-pencil-name="Nav Label"
+                class="text-[13.5px]/[normal] box-border [flex:1_1_0] text-[#5F5C56] font-[Inter,system-ui,sans-serif] font-medium text-left"
+              >
+                Reports
+              </div>
+              <div
+                data-pencil-name="Nav Badge"
+                class="text-[11.5px]/[normal] box-border text-[#96928A] font-['Bai_Jamjuree',system-ui,sans-serif] font-medium text-left [white-space:nowrap]"
+              ></div>
+            </div>
+            <div
+              data-pencil-name="Nav AI Coach"
+              class="box-border w-full h-[34px] shrink-0 flex flex-row gap-[10px] p-[0px_10px] justify-start items-center rounded-[8px]"
+            >
+              <svg
+                data-pencil-name="Nav Icon"
+                viewBox="0 0 16 16"
+                preserveAspectRatio="xMidYMid meet"
+                data-icon-name="sparkle"
+                data-icon-set="phosphor"
+                xmlns="http://www.w3.org/2000/svg"
+                class="box-border w-[16px] shrink-0 h-[16px] overflow-visible"
+              >
+                <path
+                  d="M12.375 8.063l-3.25-1.188-1.187-3.25q-.125-.312-.375-.5-.25-.187-.563-.187-.312 0-.562 .187-.25 .188-.375 .5l-1.188 3.25-3.25 1.188q-.312 .125-.5 .375-.187 .25-.187 .562 0 .313 .187 .563 .188 .25 .5 .375l3.25 1.187 1.188 3.25q.125 .313 .375 .5 .25 .188 .562 .188 .313 0 .563-.188 .25-.187 .375-.5l1.187-3.25 3.25-1.187q.313-.125 .5-.375 .188-.25 .188-.563 0-.312-.188-.562-.187-.25-.5-.375zM8.813 10.188q-.438 .187-.625 .625l-1.188 3.25-1.187-3.25q-.188-.438-.625-.625l-3.25-1.188 3.25-1.187q.437-.188 .625-.625l1.187-3.25 1.188 3.25q.187 .437 .625 .625l3.25 1.187zM9 2.5q0-.187 .156-.344 .157-.156 .344-.156h1v-1q0-.187 .156-.344 .157-.156 .344-.156 .188 0 .344 .156 .156 .157 .156 .344v1h1q.188 0 .344 .156 .156 .157 .156 .344 0 .188-.156 .344-.156 .156-.344 .156h-1v1q0 .188-.156 .344-.156 .156-.344 .156-.187 0-.344-.156-.156-.156-.156-.344v-1h-1q-.187 0-.344-.156-.156-.156-.156-.344zM15.5 5.5q0 .188-.156 .344-.156 .156-.344 .156h-.5v.5q0 .188-.156 .344-.156 .156-.344 .156-.187 0-.344-.156-.156-.156-.156-.344v-.5h-.5q-.187 0-.344-.156-.156-.156-.156-.344 0-.187 .156-.344 .157-.156 .344-.156h.5v-.5q0-.187 .156-.344 .157-.156 .344-.156 .188 0 .344 .156 .156 .157 .156 .344v.5h.5q.188 0 .344 .156 .156 .157 .156 .344z"
+                  fill="#96928a"
+                />
+              </svg>
+              <div
+                data-pencil-name="Nav Label"
+                class="text-[13.5px]/[normal] box-border [flex:1_1_0] text-[#5F5C56] font-[Inter,system-ui,sans-serif] font-medium text-left"
+              >
+                AI Coach
+              </div>
+              <div
+                data-pencil-name="Nav Badge"
+                class="text-[11.5px]/[normal] box-border text-[#96928A] font-['Bai_Jamjuree',system-ui,sans-serif] font-medium text-left [white-space:nowrap]"
+              ></div>
+            </div>
+          </div>
+          <div
+            data-pencil-name="Sidebar Footer"
+            class="[box-sizing:content-box] w-[200px] h-[43.5px] shrink-0 flex flex-col gap-[2px] p-[10px_0px_0px_0px] justify-start items-start [border-width:1px_0px_0px_0px] [border-style:solid] [border-color:#EAE8E3] [margin:-0.5px_0px_0px_0px]"
+          >
+            <div
+              data-pencil-name="Nav Settings"
+              class="box-border w-full h-[34px] shrink-0 flex flex-row gap-[10px] p-[0px_10px] justify-start items-center rounded-[8px]"
+            >
+              <svg
+                data-pencil-name="Nav Icon"
+                viewBox="0 0 16 16"
+                preserveAspectRatio="xMidYMid meet"
+                data-icon-name="gear-six"
+                data-icon-set="phosphor"
+                xmlns="http://www.w3.org/2000/svg"
+                class="box-border w-[16px] shrink-0 h-[16px] overflow-visible"
+              >
+                <path
+                  d="M14.875 6.5q-.062-.187-.25-.312l-1.5-.813-.312-.5 .062-1.687q0-.25-.187-.375-1.125-1-2.563-1.5-.187-.063-.375 .062l-1.5 .875h-.5l-1.5-.875q-.187-.125-.375-.062-1.437 .5-2.562 1.5-.188 .187-.188 .375l.063 1.687-.313 .5-1.5 .813q-.187 .125-.187 .312-.375 1.5-.063 3 .063 .188 .313 .313l1.437 .812 .313 .5-.063 1.688q0 .25 .188 .375 1.125 1 2.562 1.5 .188 .062 .375-.063l1.5-.875h.5l1.5 .875q.125 .063 .25 .063h.125q1.438-.5 2.563-1.5 .187-.188 .187-.375l-.062-1.688 .312-.5 1.5-.812q.188-.125 .25-.313 .313-1.5-.062-3zM13.938 9.063l-1.438 .75q-.125 .125-.187 .25-.188 .312-.375 .625-.125 .125-.125 .25l.062 1.625q-.812 .687-1.812 1.062l-1.438-.812q-.125-.063-.25-.063-.375 0-.75 0-.125 0-.25 .063l-1.437 .812q-1-.312-1.813-1.062l.063-1.625q0-.125-.125-.25-.188-.313-.313-.625-.125-.125-.25-.25l-1.375-.75q-.25-1.063 0-2.125l1.375-.75q.125-.125 .25-.25 .125-.313 .313-.625 .125-.125 .125-.313l-.063-1.562q.813-.688 1.813-1.063l1.437 .813q.125 .062 .25 .062 .375 0 .75 0 .125 0 .25-.062l1.438-.813q1 .313 1.812 1l-.062 1.625q0 .188 .125 .313 .187 .312 .375 .625 .062 .125 .187 .25l1.438 .75q.187 1.062-.063 2.125zM8 4.5q-.937 0-1.75 .469-.812 .469-1.281 1.281-.469 .813-.469 1.75 0 .938 .469 1.75 .469 .813 1.281 1.281 .813 .469 1.75 .469 .938 0 1.75-.469 .813-.468 1.281-1.281 .469-.812 .469-1.75 0-.937-.469-1.75-.468-.812-1.281-1.281-.812-.469-1.75-.469zM8 10.5q-1.062 0-1.781-.719-.719-.718-.719-1.781 0-1.062 .719-1.781 .719-.719 1.781-.719 1.063 0 1.781 .719 .719 .719 .719 1.781 0 1.063-.719 1.781-.718 .719-1.781 .719z"
+                  fill="#96928a"
+                />
+              </svg>
+              <div
+                data-pencil-name="Nav Label"
+                class="text-[13.5px]/[normal] box-border [flex:1_1_0] text-[#5F5C56] font-[Inter,system-ui,sans-serif] font-medium text-left"
+              >
+                Settings
+              </div>
+              <div
+                data-pencil-name="Nav Badge"
+                class="text-[11.5px]/[normal] box-border text-[#96928A] font-['Bai_Jamjuree',system-ui,sans-serif] font-medium text-left [white-space:nowrap]"
+              ></div>
+            </div>
+          </div>
+        </div>
+        <div
+          data-pencil-name="Main Workspace"
+          class="box-border [flex:1_1_0] h-full flex flex-col gap-[22px] p-[32px] justify-start items-start"
+        >
+          <div
+            data-pencil-name="Page Header"
+            class="box-border w-full h-fit shrink-0 flex flex-row gap-[16px] justify-start items-center"
+          >
+            <div
+              data-pencil-name="Header Title Block"
+              class="box-border [flex:1_1_0] h-fit flex flex-col gap-[6px] justify-start items-start"
+            >
+              <div
+                data-pencil-name="Title Line"
+                class="box-border w-fit h-fit shrink-0 flex flex-row gap-[12px] justify-start items-end"
+              >
+                <div
+                  data-pencil-name="Page Title"
+                  class="text-[28px]/[normal] box-border text-[#191816] font-[Inter,system-ui,sans-serif] font-semibold tracking-[-0.7px] text-left [white-space:nowrap]"
+                >
+                  Today
+                </div>
+                <div
+                  data-pencil-name="Date Baseline Wrap"
+                  class="box-border w-fit shrink-0 h-fit flex flex-row gap-0 p-[0px_0px_3px_0px] justify-start items-start"
+                >
+                  <div
+                    data-pencil-name="Page Date"
+                    class="text-[14px]/[normal] box-border text-[#96928A] font-[Inter,system-ui,sans-serif] font-normal text-left [white-space:nowrap]"
+                  >
+                    Wednesday, December 2
+                  </div>
+                </div>
+              </div>
+              <div
+                data-pencil-name="Inline Summary Strip"
+                class="box-border w-fit h-fit shrink-0 flex flex-row gap-[10px] justify-start items-center"
+              >
+                <div
+                  data-pencil-name="Summary Part 1"
+                  class="text-[12.5px]/[normal] box-border text-[#5F5C56] font-[Inter,system-ui,sans-serif] font-medium text-left [white-space:nowrap]"
+                >
+                  1 of 4 done
+                </div>
+                <div
+                  data-pencil-name="Summary Part 2"
+                  class="text-[12.5px]/[normal] box-border text-[#D8D5CD] font-[Inter,system-ui,sans-serif] font-normal text-left [white-space:nowrap]"
+                >
+                  ·
+                </div>
+                <div
+                  data-pencil-name="Summary Part 3"
+                  class="text-[12.5px]/[normal] box-border text-[#5F5C56] font-[Inter,system-ui,sans-serif] font-medium text-left [white-space:nowrap]"
+                >
+                  2h 22m tracked
+                </div>
+                <div
+                  data-pencil-name="Summary Part 4"
+                  class="text-[12.5px]/[normal] box-border text-[#D8D5CD] font-[Inter,system-ui,sans-serif] font-normal text-left [white-space:nowrap]"
+                >
+                  ·
+                </div>
+                <div
+                  data-pencil-name="Summary Part 5"
+                  class="text-[12.5px]/[normal] box-border text-[#C4322B] font-[Inter,system-ui,sans-serif] font-medium text-left [white-space:nowrap]"
+                >
+                  1 overdue
+                </div>
+              </div>
+            </div>
+          </div>
+          <div
+            data-pencil-name="Quick Task Input"
+            class="box-border w-full h-[44px] shrink-0 flex flex-row gap-[10px] p-[0px_8px_0px_14px] justify-start items-center bg-[#F8F7F5] [outline:1px_solid_#EAE8E3] [outline-offset:-0.5px] rounded-[10px]"
+          >
+            <svg
+              data-pencil-name="Quick Plus Icon"
+              viewBox="0 0 15 15"
+              preserveAspectRatio="xMidYMid meet"
+              data-icon-name="plus"
+              data-icon-set="phosphor"
+              xmlns="http://www.w3.org/2000/svg"
+              class="box-border w-[15px] shrink-0 h-[15px] overflow-visible"
+            >
+              <path
+                d="M13.125 7.5q0 .176-.146 .322-.147 .147-.323 .147h-4.687v4.687q0 .176-.147 .323-.146 .146-.322 .146-.176 0-.322-.146-.147-.147-.147-.323v-4.687h-4.687q-.176 0-.323-.147-.146-.146-.146-.322 0-.176 .146-.322 .147-.147 .323-.147h4.687v-4.687q0-.176 .147-.323 .146-.146 .322-.146 .176 0 .322 .146 .147 .147 .147 .323v4.687h4.687q.176 0 .323 .147 .146 .146 .146 .322z"
+                fill="#96928a"
+              />
+            </svg>
+            <div
+              data-pencil-name="Quick Placeholder"
+              class="text-[13.5px]/[normal] box-border [flex:1_1_0] text-[#96928A] font-[Inter,system-ui,sans-serif] font-normal text-left"
+            >
+              Add a task for today and press Enter…
+            </div>
+            <div
+              data-pencil-name="Quick Theme Picker"
+              class="box-border w-fit shrink-0 h-[28px] flex flex-row gap-[6px] p-[0px_10px] justify-start items-center bg-[#FFFFFF] [outline:1px_solid_#EAE8E3] [outline-offset:-0.5px] rounded-[7px]"
+            >
+              <div
+                data-pencil-name="Quick Theme Dot"
+                class="box-border w-[6px] shrink-0 h-[6px] bg-[#D95D39] rounded-[50%]"
+              ></div>
+              <div
+                data-pencil-name="Quick Theme Text"
+                class="text-[12px]/[normal] box-border text-[#5F5C56] font-[Inter,system-ui,sans-serif] font-medium text-left [white-space:nowrap]"
+              >
+                Product
+              </div>
+              <svg
+                data-pencil-name="Quick Theme Chevron"
+                viewBox="0 0 12 12"
+                preserveAspectRatio="xMidYMid meet"
+                data-icon-name="caret-down"
+                data-icon-set="phosphor"
+                xmlns="http://www.w3.org/2000/svg"
+                class="box-border w-[12px] shrink-0 h-[12px] overflow-visible"
+              >
+                <path
+                  d="M6 8.625q-.141 0-.281-.094l-3.75-3.75q-.094-.14-.071-.281 .024-.141 .118-.234 .093-.094 .234-.118 .141-.023 .281 .071l3.469 3.515 3.469-3.515q.14-.094 .281-.071 .141 .024 .234 .118 .094 .093 .118 .234 .023 .141-.071 .281l-3.75 3.75q-.14 .094-.281 .094z"
+                  fill="#96928a"
+                />
+              </svg>
+            </div>
+            <div
+              data-pencil-name="Quick Goal Picker"
+              class="box-border w-fit shrink-0 h-[28px] flex flex-row gap-[6px] p-[0px_10px] justify-start items-center bg-[#FFFFFF] [outline:1px_solid_#EAE8E3] [outline-offset:-0.5px] rounded-[7px]"
+            >
+              <svg
+                data-pencil-name="Quick Goal Icon"
+                viewBox="0 0 12 12"
+                preserveAspectRatio="xMidYMid meet"
+                data-icon-name="target"
+                data-icon-set="phosphor"
+                xmlns="http://www.w3.org/2000/svg"
+                class="box-border w-[12px] shrink-0 h-[12px] overflow-visible"
+              >
+                <path
+                  d="M10.406 3.891q.657 1.406 .399 2.929-.258 1.524-1.336 2.602-.703 .703-1.594 1.078-.891 .375-1.875 .375-.984 0-1.875-.375-.891-.375-1.57-1.055-.68-.679-1.055-1.57-.375-.891-.375-1.875 0-.984 .375-1.875 .375-.891 1.031-1.547 .891-.89 2.086-1.242 1.196-.352 2.391-.094 1.195 .258 2.18 1.055l1.031-1.078q.14-.094 .281-.071 .141 .024 .234 .118 .094 .093 .118 .234 .023 .141-.071 .281l-4.5 4.5q-.14 .094-.281 .094-.141 0-.258-.117-.117-.117-.117-.258 0-.141 .094-.281l1.312-1.266q-.562-.375-1.195-.328-.633 .047-1.125 .492-.492 .446-.586 1.102-.094 .656 .234 1.219 .329 .562 .938 .82 .609 .258 1.242 .07 .633-.187 1.008-.726 .375-.539 .328-1.196 0-.187 .094-.304 .094-.118 .258-.118 .164 0 .281 .094 .117 .094 .117 .281 .047 .891-.492 1.664-.539 .774-1.43 1.008-.89 .235-1.734-.117-.844-.351-1.289-1.172-.446-.82-.258-1.711 .187-.89 .867-1.5 .68-.609 1.617-.656 .938-.047 1.641 .516l1.078-1.078q-.797-.657-1.781-.844-.985-.188-1.969 .07-.984 .258-1.734 .984-.75 .727-1.055 1.711-.305 .985-.141 1.969 .164 .985 .797 1.805 .633 .82 1.571 1.242 .937 .422 1.945 .352 1.008-.071 1.898-.61 .891-.539 1.407-1.406 .515-.867 .562-1.898 .047-1.032-.422-1.969-.047-.141 0-.281 .047-.141 .188-.211 .14-.071 .281-.024 .141 .047 .234 .188z"
+                  fill="#96928a"
+                />
+              </svg>
+              <div
+                data-pencil-name="Quick Goal Text"
+                class="text-[12px]/[normal] box-border text-[#96928A] font-[Inter,system-ui,sans-serif] font-medium text-left [white-space:nowrap]"
+              >
+                Goal
+              </div>
+            </div>
+            <div
+              data-pencil-name="Quick Add Submit"
+              class="box-border w-fit shrink-0 h-[30px] flex flex-row gap-0 p-[0px_14px] justify-center items-center bg-[#191816] rounded-[7px]"
+            >
+              <div
+                data-pencil-name="Add Label"
+                class="text-[12.5px]/[normal] box-border text-[#FFFFFF] font-[Inter,system-ui,sans-serif] font-medium text-left [white-space:nowrap]"
+              >
+                Add
+              </div>
+            </div>
+          </div>
+          <div
+            data-pencil-name="Filter Strip"
+            class="box-border w-full h-fit shrink-0 flex flex-row gap-[12px] justify-start items-center"
+          >
+            <div
+              data-pencil-name="Theme Filters"
+              class="box-border [flex:1_1_0] h-fit flex flex-row gap-[6px] justify-start items-center"
+            >
+              <div
+                data-pencil-name="Filter All"
+                class="box-border w-fit shrink-0 h-[28px] flex flex-row gap-[6px] p-[0px_11px] justify-start items-center bg-[#191816] rounded-[999px]"
+              >
+                <div
+                  data-pencil-name="All Label"
+                  class="text-[12px]/[normal] box-border text-[#FFFFFF] font-[Inter,system-ui,sans-serif] font-medium text-left [white-space:nowrap]"
+                >
+                  All
+                </div>
+              </div>
+              <div
+                data-pencil-name="Filter Product"
+                class="box-border w-fit shrink-0 h-[28px] flex flex-row gap-[6px] p-[0px_11px] justify-start items-center bg-[#00000000] [outline:1px_solid_#EAE8E3] [outline-offset:-0.5px] rounded-[999px]"
+              >
+                <div
+                  data-pencil-name="Product Dot"
+                  class="box-border w-[6px] shrink-0 h-[6px] bg-[#D95D39] rounded-[50%]"
+                ></div>
+                <div
+                  data-pencil-name="Product Label"
+                  class="text-[12px]/[normal] box-border text-[#5F5C56] font-[Inter,system-ui,sans-serif] font-medium text-left [white-space:nowrap]"
+                >
+                  Product
+                </div>
+              </div>
+              <div
+                data-pencil-name="Filter Health"
+                class="box-border w-fit shrink-0 h-[28px] flex flex-row gap-[6px] p-[0px_11px] justify-start items-center bg-[#00000000] [outline:1px_solid_#EAE8E3] [outline-offset:-0.5px] rounded-[999px]"
+              >
+                <div
+                  data-pencil-name="Health Dot"
+                  class="box-border w-[6px] shrink-0 h-[6px] bg-[#2A8C68] rounded-[50%]"
+                ></div>
+                <div
+                  data-pencil-name="Health Label"
+                  class="text-[12px]/[normal] box-border text-[#5F5C56] font-[Inter,system-ui,sans-serif] font-medium text-left [white-space:nowrap]"
+                >
+                  Health
+                </div>
+              </div>
+              <div
+                data-pencil-name="Filter Finance"
+                class="box-border w-fit shrink-0 h-[28px] flex flex-row gap-[6px] p-[0px_11px] justify-start items-center bg-[#00000000] [outline:1px_solid_#EAE8E3] [outline-offset:-0.5px] rounded-[999px]"
+              >
+                <div
+                  data-pencil-name="Finance Dot"
+                  class="box-border w-[6px] shrink-0 h-[6px] bg-[#C67D1E] rounded-[50%]"
+                ></div>
+                <div
+                  data-pencil-name="Finance Label"
+                  class="text-[12px]/[normal] box-border text-[#5F5C56] font-[Inter,system-ui,sans-serif] font-medium text-left [white-space:nowrap]"
+                >
+                  Finance
+                </div>
+              </div>
+            </div>
+            <div
+              data-pencil-name="Filter Search"
+              class="box-border w-[186px] shrink-0 h-[28px] flex flex-row gap-[7px] p-[0px_10px] justify-start items-center [outline:1px_solid_#EAE8E3] [outline-offset:-0.5px] rounded-[7px]"
+            >
+              <svg
+                data-pencil-name="Search Icon"
+                viewBox="0 0 12 12"
+                preserveAspectRatio="xMidYMid meet"
+                data-icon-name="magnifying-glass"
+                data-icon-set="phosphor"
+                xmlns="http://www.w3.org/2000/svg"
+                class="box-border w-[12px] shrink-0 h-[12px] overflow-visible"
+              >
+                <path
+                  d="M10.781 10.219l-2.062-2.016q.75-.89 .961-1.969 .211-1.078-.141-2.156-.351-1.078-1.195-1.851-.844-.774-1.922-1.008-1.078-.235-2.156 .047-1.078 .281-1.899 1.101-.82 .821-1.101 1.899-.282 1.078-.047 2.156 .234 1.078 1.008 1.922 .773 .844 1.851 1.195 1.078 .352 2.156 .141 1.079-.211 1.969-.961l2.016 2.062q.14 .094 .281 .094 .141 0 .258-.117 .117-.117 .117-.258 0-.141-.094-.281zM1.875 5.438q0-.985 .469-1.805 .469-.82 1.289-1.289 .82-.469 1.805-.469 .984 0 1.804 .469 .821 .469 1.289 1.289 .469 .82 .469 1.805 0 .984-.469 1.804-.468 .821-1.289 1.289-.82 .469-1.804 .469-.985 0-1.805-.469-.82-.468-1.289-1.289-.469-.82-.469-1.804z"
+                  fill="#96928a"
+                />
+              </svg>
+              <div
+                data-pencil-name="Search Placeholder"
+                class="text-[12px]/[normal] box-border text-[#96928A] font-[Inter,system-ui,sans-serif] font-normal text-left [white-space:nowrap]"
+              >
+                Filter tasks…
+              </div>
+            </div>
+          </div>
+          <div
+            data-pencil-name="Daily Non-Negotiables Section"
+            class="box-border w-full h-fit shrink-0 flex flex-col gap-[10px] justify-start items-start"
+          >
+            <div
+              data-pencil-name="Routines Header"
+              class="box-border w-full h-fit shrink-0 flex flex-row gap-[14px] justify-start items-center"
+            >
+              <div
+                data-pencil-name="Routines Eyebrow"
+                class="text-[11px]/[normal] box-border text-[#5F5C56] font-[Inter,system-ui,sans-serif] font-semibold tracking-[0.9px] text-left [white-space:nowrap]"
+              >
+                DAILY NON-NEGOTIABLES
+              </div>
+              <div
+                data-pencil-name="Routines Count"
+                class="text-[11.5px]/[normal] box-border text-[#96928A] font-['Bai_Jamjuree',system-ui,sans-serif] font-medium text-left [white-space:nowrap]"
+              >
+                2 / 4
+              </div>
+              <div
+                data-pencil-name="Streak Badge"
+                class="box-border w-fit shrink-0 h-fit flex flex-row gap-[4px] p-[2px_8px] justify-start items-center bg-[#FDF1EB] rounded-[999px]"
+              >
+                <svg
+                  data-pencil-name="Flame Icon"
+                  viewBox="0 0 11 11"
+                  preserveAspectRatio="xMidYMid meet"
+                  data-icon-name="fire"
+                  data-icon-set="phosphor"
+                  xmlns="http://www.w3.org/2000/svg"
+                  class="box-border w-[11px] shrink-0 h-[11px] overflow-visible"
+                >
+                  <path
+                    d="M8.035 6.402q-.129 .86-.709 1.44-.58 .58-1.439 .709h-.043q-.129 0-.237-.086-.107-.086-.107-.215 0-.129 .086-.236 .086-.108 .215-.151 .601-.086 1.031-.515 .43-.43 .559-1.032 0-.214 .193-.3 .193-.086 .344 .043 .15 .129 .107 .343zM9.453 6.016q0 1.074-.537 1.976-.537 .903-1.439 1.44-.903 .537-1.977 .537-1.074 0-1.977-.537-.902-.537-1.439-1.44-.537-.902-.537-1.976 0-1.504 1.246-3.395 .086-.129 .236-.15 .151-.022 .28 .064l1.375 .903 1.332-2.793q.043-.129 .236-.172 .193-.043 .322 .086 1.246 1.289 1.891 2.32 .988 1.547 .988 3.137zM8.766 6.016q0-1.246-.688-2.493-.558-.988-1.676-2.105l-1.289 2.664q-.043 .172-.193 .215-.15 .043-.279-.043l-1.461-.988q-.946 1.589-.946 2.75 0 .902 .43 1.654 .43 .752 1.182 1.182 .752 .429 1.654 .429 .902 0 1.654-.429 .752-.43 1.182-1.182 .43-.752 .43-1.654z"
+                    fill="#c24e2a"
+                  />
+                </svg>
+                <div
+                  data-pencil-name="Streak Text"
+                  class="text-[11px]/[normal] box-border text-[#C24E2A] font-[Inter,system-ui,sans-serif] font-semibold text-left [white-space:nowrap]"
+                >
+                  12d streak
+                </div>
+              </div>
+              <div
+                data-pencil-name="Routines Spacer"
+                class="box-border [flex:1_1_0] h-[1px] flex flex-row gap-0 justify-start items-start"
+              ></div>
+              <div
+                data-pencil-name="Add Habit Link"
+                class="text-[12px]/[normal] box-border text-[#5F5C56] font-[Inter,system-ui,sans-serif] font-medium text-left [white-space:nowrap]"
+              >
+                + Add
+              </div>
+              <div
+                data-pencil-name="Heatmap Link"
+                class="box-border w-fit shrink-0 h-fit flex flex-row gap-[4px] justify-start items-center"
+              >
+                <div
+                  data-pencil-name="Heatmap Text"
+                  class="text-[12px]/[normal] box-border text-[#5F5C56] font-[Inter,system-ui,sans-serif] font-medium text-left [white-space:nowrap]"
+                >
+                  Heatmap
+                </div>
+                <svg
+                  data-pencil-name="Heatmap Arrow"
+                  viewBox="0 0 12 12"
+                  preserveAspectRatio="xMidYMid meet"
+                  data-icon-name="arrow-right"
+                  data-icon-set="phosphor"
+                  xmlns="http://www.w3.org/2000/svg"
+                  class="box-border w-[12px] shrink-0 h-[12px] overflow-visible"
+                >
+                  <path
+                    d="M10.406 6.281l-3.375 3.375q-.14 .094-.281 .094-.141 0-.258-.117-.117-.117-.117-.258 0-.141 .094-.281l2.765-2.719h-7.359q-.141 0-.258-.117-.117-.117-.117-.258 0-.141 .117-.258 .117-.117 .258-.117h7.359l-2.765-2.719q-.094-.14-.071-.281 .024-.141 .118-.234 .093-.094 .234-.118 .141-.023 .281 .071l3.375 3.375q.094 .14 .094 .281 0 .141-.094 .281z"
+                    fill="#96928a"
+                  />
+                </svg>
+              </div>
+            </div>
+            <div
+              data-pencil-name="Routine Progress Track"
+              class="box-border w-full h-[2px] shrink-0 flex flex-row gap-0 justify-start items-start bg-[#F1F0EC] rounded-[99px] overflow-hidden"
+            >
+              <div
+                data-pencil-name="Routine Progress Fill"
+                class="box-border w-[426px] shrink-0 h-[2px] bg-[#D95D39]"
+              ></div>
+            </div>
+            <div
+              data-pencil-name="Habits Grid"
+              class="box-border w-full h-fit shrink-0 flex flex-col gap-[8px] justify-start items-start"
+            >
+              <div
+                data-pencil-name="Habits Row 1"
+                class="box-border w-full h-fit shrink-0 flex flex-row gap-[8px] justify-start items-start"
+              >
+                <div
+                  data-pencil-name="Habit Morning movement"
+                  class="box-border [flex:1_1_0] h-fit flex flex-row gap-[10px] p-[9px_12px] justify-start items-center bg-[#F8F7F5] [outline:1px_solid_#EAE8E3] [outline-offset:-0.5px] rounded-[8px]"
+                >
+                  <div
+                    data-pencil-name="Habit Check"
+                    class="box-border w-[16px] shrink-0 h-[16px] flex flex-row gap-0 justify-center items-center bg-[#2A8C68] [outline:1.5px_solid_#2A8C68] [outline-offset:-0.75px] rounded-[999px]"
+                  >
+                    <svg
+                      data-pencil-name="Check Icon"
+                      viewBox="0 0 10 10"
+                      preserveAspectRatio="xMidYMid meet"
+                      data-icon-name="check"
+                      data-icon-set="phosphor"
+                      xmlns="http://www.w3.org/2000/svg"
+                      class="box-border w-[10px] shrink-0 h-[10px] overflow-visible"
+                    >
+                      <path
+                        d="M4.063 7.5q-.118 0-.235-.078l-2.187-2.188q-.078-.117-.059-.234 .02-.117 .098-.195 .078-.078 .195-.098 .117-.019 .234 .059l1.954 1.992 4.14-4.18q.117-.078 .235-.058 .117 .019 .195 .097 .078 .078 .097 .196 .02 .117-.058 .234l-4.375 4.375q-.117 .078-.234 .078z"
+                        fill="#ffffff"
+                      />
+                    </svg>
+                  </div>
+                  <div
+                    data-pencil-name="Habit Dot"
+                    class="box-border w-[6px] shrink-0 h-[6px] opacity-[0.45] bg-[#C67D1E] rounded-[50%]"
+                  ></div>
+                  <div
+                    data-pencil-name="Habit Title"
+                    class="text-[13.5px]/[normal] box-border [flex:1_1_0] text-[#96928A] font-[Inter,system-ui,sans-serif] font-medium text-left"
+                  >
+                    Morning movement
+                  </div>
+                  <div
+                    data-pencil-name="Habit Time"
+                    class="text-[11.5px]/[normal] box-border text-[#96928A] font-[Inter,system-ui,sans-serif] font-normal text-left [white-space:nowrap]"
+                  >
+                    Morning
+                  </div>
+                </div>
+                <div
+                  data-pencil-name="Habit Plan the day"
+                  class="box-border [flex:1_1_0] h-fit flex flex-row gap-[10px] p-[9px_12px] justify-start items-center bg-[#F8F7F5] [outline:1px_solid_#EAE8E3] [outline-offset:-0.5px] rounded-[8px]"
+                >
+                  <div
+                    data-pencil-name="Habit Check"
+                    class="box-border w-[16px] shrink-0 h-[16px] flex flex-row gap-0 justify-center items-center bg-[#2A8C68] [outline:1.5px_solid_#2A8C68] [outline-offset:-0.75px] rounded-[999px]"
+                  >
+                    <svg
+                      data-pencil-name="Check Icon"
+                      viewBox="0 0 10 10"
+                      preserveAspectRatio="xMidYMid meet"
+                      data-icon-name="check"
+                      data-icon-set="phosphor"
+                      xmlns="http://www.w3.org/2000/svg"
+                      class="box-border w-[10px] shrink-0 h-[10px] overflow-visible"
+                    >
+                      <path
+                        d="M4.063 7.5q-.118 0-.235-.078l-2.187-2.188q-.078-.117-.059-.234 .02-.117 .098-.195 .078-.078 .195-.098 .117-.019 .234 .059l1.954 1.992 4.14-4.18q.117-.078 .235-.058 .117 .019 .195 .097 .078 .078 .097 .196 .02 .117-.058 .234l-4.375 4.375q-.117 .078-.234 .078z"
+                        fill="#ffffff"
+                      />
+                    </svg>
+                  </div>
+                  <div
+                    data-pencil-name="Habit Dot"
+                    class="box-border w-[6px] shrink-0 h-[6px] opacity-[0.45] bg-[#D95D39] rounded-[50%]"
+                  ></div>
+                  <div
+                    data-pencil-name="Habit Title"
+                    class="text-[13.5px]/[normal] box-border [flex:1_1_0] text-[#96928A] font-[Inter,system-ui,sans-serif] font-medium text-left"
+                  >
+                    Plan the day
+                  </div>
+                  <div
+                    data-pencil-name="Habit Time"
+                    class="text-[11.5px]/[normal] box-border text-[#96928A] font-[Inter,system-ui,sans-serif] font-normal text-left [white-space:nowrap]"
+                  >
+                    Morning
+                  </div>
+                </div>
+              </div>
+              <div
+                data-pencil-name="Habits Row 2"
+                class="box-border w-full h-fit shrink-0 flex flex-row gap-[8px] justify-start items-start"
+              >
+                <div
+                  data-pencil-name="Habit Read for 20 minutes"
+                  class="box-border [flex:1_1_0] h-fit flex flex-row gap-[10px] p-[9px_12px] justify-start items-center bg-[#FFFFFF] [outline:1px_solid_#EAE8E3] [outline-offset:-0.5px] rounded-[8px]"
+                >
+                  <div
+                    data-pencil-name="Habit Check"
+                    class="box-border w-[16px] shrink-0 h-[16px] flex flex-row gap-0 justify-center items-center bg-[#FFFFFF] [outline:1.5px_solid_#D8D5CD] [outline-offset:-0.75px] rounded-[999px]"
+                  ></div>
+                  <div
+                    data-pencil-name="Habit Dot"
+                    class="box-border w-[6px] shrink-0 h-[6px] bg-[#2A8C68] rounded-[50%]"
+                  ></div>
+                  <div
+                    data-pencil-name="Habit Title"
+                    class="text-[13.5px]/[normal] box-border [flex:1_1_0] text-[#191816] font-[Inter,system-ui,sans-serif] font-medium text-left"
+                  >
+                    Read for 20 minutes
+                  </div>
+                  <div
+                    data-pencil-name="Habit Time"
+                    class="text-[11.5px]/[normal] box-border text-[#96928A] font-[Inter,system-ui,sans-serif] font-normal text-left [white-space:nowrap]"
+                  >
+                    Anytime
+                  </div>
+                </div>
+                <div
+                  data-pencil-name="Habit Evening reset"
+                  class="box-border [flex:1_1_0] h-fit flex flex-row gap-[10px] p-[9px_12px] justify-start items-center bg-[#FFFFFF] [outline:1px_solid_#EAE8E3] [outline-offset:-0.5px] rounded-[8px]"
+                >
+                  <div
+                    data-pencil-name="Habit Check"
+                    class="box-border w-[16px] shrink-0 h-[16px] flex flex-row gap-0 justify-center items-center bg-[#FFFFFF] [outline:1.5px_solid_#D8D5CD] [outline-offset:-0.75px] rounded-[999px]"
+                  ></div>
+                  <div
+                    data-pencil-name="Habit Dot"
+                    class="box-border w-[6px] shrink-0 h-[6px] bg-[#5B6B7C] rounded-[50%]"
+                  ></div>
+                  <div
+                    data-pencil-name="Habit Title"
+                    class="text-[13.5px]/[normal] box-border [flex:1_1_0] text-[#191816] font-[Inter,system-ui,sans-serif] font-medium text-left"
+                  >
+                    Evening reset
+                  </div>
+                  <div
+                    data-pencil-name="Habit Time"
+                    class="text-[11.5px]/[normal] box-border text-[#96928A] font-[Inter,system-ui,sans-serif] font-normal text-left [white-space:nowrap]"
+                  >
+                    Evening
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div
+            data-pencil-name="Overdue Section"
+            class="box-border w-full h-fit shrink-0 flex flex-col gap-[6px] justify-start items-start"
+          >
+            <div
+              data-pencil-name="Overdue Header"
+              class="box-border w-full h-fit shrink-0 flex flex-row gap-[8px] justify-start items-center"
+            >
+              <div
+                data-pencil-name="Overdue Eyebrow"
+                class="text-[11px]/[normal] box-border text-[#C4322B] font-[Inter,system-ui,sans-serif] font-semibold tracking-[0.9px] text-left [white-space:nowrap]"
+              >
+                OVERDUE
+              </div>
+              <div
+                data-pencil-name="Overdue Count"
+                class="text-[11.5px]/[normal] box-border text-[#C4322B] font-['Bai_Jamjuree',system-ui,sans-serif] font-medium text-left [white-space:nowrap]"
+              >
+                1
+              </div>
+              <div
+                data-pencil-name="Overdue Spacer"
+                class="box-border [flex:1_1_0] h-[1px] flex flex-row gap-0 justify-start items-start"
+              ></div>
+              <div
+                data-pencil-name="Move All Action"
+                class="text-[12px]/[normal] box-border text-[#5F5C56] font-[Inter,system-ui,sans-serif] font-medium text-left [white-space:nowrap]"
+              >
+                Move all to today
+              </div>
+            </div>
+            <div
+              data-pencil-name="Overdue Task"
+              class="[box-sizing:content-box] w-[852px] h-[59px] shrink-0 flex flex-row gap-[12px] p-[12px_8px] justify-start items-center [border-width:1px_0px_1px_0px] [border-style:solid] [border-color:#EAE8E3] [margin:-0.5px_0px_-0.5px_0px]"
+            >
+              <div
+                data-pencil-name="Task Check"
+                class="box-border w-[17px] shrink-0 h-[17px] flex flex-row gap-0 justify-center items-center bg-[#FFFFFF] [outline:1.5px_solid_#D8D5CD] [outline-offset:-0.75px] rounded-[999px]"
+              ></div>
+              <div
+                data-pencil-name="Task Main"
+                class="box-border [flex:1_1_0] h-fit flex flex-col gap-[4px] justify-start items-start"
+              >
+                <div
+                  data-pencil-name="Task Title"
+                  class="text-[14px]/[normal] box-border w-full text-[#191816] font-[Inter,system-ui,sans-serif] font-medium text-left"
+                >
+                  Review overdue roadmap items
+                </div>
+                <div
+                  data-pencil-name="Task Meta Row"
+                  class="box-border w-fit h-fit shrink-0 flex flex-row gap-[8px] justify-start items-center"
+                >
+                  <div
+                    data-pencil-name="Theme Dot"
+                    class="box-border w-[6px] shrink-0 h-[6px] bg-[#D95D39] rounded-[50%]"
+                  ></div>
+                  <div
+                    data-pencil-name="Task Meta"
+                    class="text-[12px]/[normal] box-border text-[#5F5C56] font-[Inter,system-ui,sans-serif] font-normal text-left [white-space:nowrap]"
+                  >
+                    Product · Launch TNM v1 · High · Due yesterday · Est 30m
+                  </div>
+                </div>
+              </div>
+              <div
+                data-pencil-name="Task Right"
+                class="box-border w-fit shrink-0 h-fit flex flex-row gap-[10px] justify-start items-center"
+              >
+                <div
+                  data-pencil-name="Timer Trigger"
+                  class="box-border w-[28px] shrink-0 h-[28px] flex flex-row gap-0 justify-center items-center rounded-[7px]"
+                >
+                  <svg
+                    data-pencil-name="Timer Icon"
+                    viewBox="0 0 13 13"
+                    preserveAspectRatio="xMidYMid meet"
+                    data-icon-name="play"
+                    data-icon-set="phosphor"
+                    xmlns="http://www.w3.org/2000/svg"
+                    class="box-border w-[13px] shrink-0 h-[13px] overflow-visible"
+                  >
+                    <path
+                      d="M4.063 11.781q-.204 0-.407-.101-.203-.102-.304-.305-.102-.203-.102-.406v-8.938q0-.203 .102-.406 .101-.203 .304-.305 .203-.101 .432-.101 .228 0 .381 .101l7.312 4.469q.407 .254 .407 .711 0 .457-.407 .711l-7.312 4.469q-.153 .101-.406 .101zM4.063 2.031v8.938l7.312-4.469z"
+                      fill="#96928a"
+                    />
+                  </svg>
+                </div>
+                <div
+                  data-pencil-name="Task Tracked"
+                  class="text-[12px]/[normal] box-border text-[#96928A] font-['Bai_Jamjuree',system-ui,sans-serif] font-normal text-left [white-space:nowrap]"
+                >
+                  —
+                </div>
+              </div>
+            </div>
+          </div>
+          <div
+            data-pencil-name="Planned Section"
+            class="box-border w-full h-fit shrink-0 flex flex-col gap-[6px] justify-start items-start"
+          >
+            <div
+              data-pencil-name="Planned Header"
+              class="box-border w-full h-fit shrink-0 flex flex-row gap-[8px] justify-start items-center"
+            >
+              <div
+                data-pencil-name="Planned Eyebrow"
+                class="text-[11px]/[normal] box-border text-[#5F5C56] font-[Inter,system-ui,sans-serif] font-semibold tracking-[0.9px] text-left [white-space:nowrap]"
+              >
+                PLANNED FOR TODAY
+              </div>
+              <div
+                data-pencil-name="Planned Count"
+                class="text-[11.5px]/[normal] box-border text-[#96928A] font-['Bai_Jamjuree',system-ui,sans-serif] font-medium text-left [white-space:nowrap]"
+              >
+                3
+              </div>
+            </div>
+            <div
+              data-pencil-name="Planned List"
+              class="box-border w-full h-fit shrink-0 flex flex-col gap-[2px] justify-start items-start"
+            >
+              <div
+                data-pencil-name="Active Running Task"
+                class="box-border w-full h-fit shrink-0 flex flex-row gap-[12px] p-[12px_8px] justify-start items-center bg-[#FDF4F0] [border:1px_solid_#F9E3DA] rounded-[8px]"
+              >
+                <div
+                  data-pencil-name="Task Check"
+                  class="box-border w-[17px] shrink-0 h-[17px] flex flex-row gap-0 justify-center items-center bg-[#FFFFFF] [outline:1.5px_solid_#D8D5CD] [outline-offset:-0.75px] rounded-[999px]"
+                ></div>
+                <div
+                  data-pencil-name="Task Main"
+                  class="box-border [flex:1_1_0] h-fit flex flex-col gap-[4px] justify-start items-start"
+                >
+                  <div
+                    data-pencil-name="Task Title"
+                    class="text-[14px]/[normal] box-border w-full text-[#191816] font-[Inter,system-ui,sans-serif] font-semibold text-left"
+                  >
+                    Verify voice input and AI provider switching
+                  </div>
+                  <div
+                    data-pencil-name="Task Meta Row"
+                    class="box-border w-fit h-fit shrink-0 flex flex-row gap-[8px] justify-start items-center"
+                  >
+                    <div
+                      data-pencil-name="Theme Dot"
+                      class="box-border w-[6px] shrink-0 h-[6px] bg-[#D95D39] rounded-[50%]"
+                    ></div>
+                    <div
+                      data-pencil-name="Task Meta"
+                      class="text-[12px]/[normal] box-border text-[#5F5C56] font-[Inter,system-ui,sans-serif] font-normal text-left [white-space:nowrap]"
+                    >
+                      Product · Launch TNM v1 · High · Est 1h 30m
+                    </div>
+                  </div>
+                </div>
+                <div
+                  data-pencil-name="Task Right"
+                  class="box-border w-fit shrink-0 h-fit flex flex-row gap-[10px] justify-start items-center"
+                >
+                  <div
+                    data-pencil-name="Timer Trigger"
+                    class="box-border w-[28px] shrink-0 h-[28px] flex flex-row gap-0 justify-center items-center bg-[#FBECEB] rounded-[7px]"
+                  >
+                    <svg
+                      data-pencil-name="Timer Icon"
+                      viewBox="0 0 12 12"
+                      preserveAspectRatio="xMidYMid meet"
+                      data-icon-name="stop"
+                      data-icon-set="phosphor"
+                      xmlns="http://www.w3.org/2000/svg"
+                      class="box-border w-[12px] shrink-0 h-[12px] overflow-visible"
+                    >
+                      <path
+                        d="M9.234 9.938h-6.468q-.282 0-.493-.211-.21-.211-.21-.493v-6.468q0-.282 .21-.493 .211-.21 .493-.21h6.468q.282 0 .493 .21 .211 .211 .211 .493v6.468q0 .282-.211 .493-.211 .211-.493 .211zM2.813 9.188h6.375v-6.375h-6.375z"
+                        fill="#c4322b"
+                      />
+                    </svg>
+                  </div>
+                  <div
+                    data-pencil-name="Task Tracked"
+                    class="text-[12px]/[normal] box-border text-[#D95D39] font-['Bai_Jamjuree',system-ui,sans-serif] font-semibold text-left [white-space:nowrap]"
+                  >
+                    00:42:18
+                  </div>
+                </div>
+              </div>
+              <div
+                data-pencil-name="Task Finalize SQLite backup pruning edge cases"
+                class="[box-sizing:content-box] w-[852px] h-[59.5px] shrink-0 flex flex-row gap-[12px] p-[12px_8px] justify-start items-center [border-width:0px_0px_1px_0px] [border-style:solid] [border-color:#EAE8E3] [margin:0px_0px_-0.5px_0px]"
+              >
+                <div
+                  data-pencil-name="Task Check"
+                  class="box-border w-[17px] shrink-0 h-[17px] flex flex-row gap-0 justify-center items-center bg-[#FFFFFF] [outline:1.5px_solid_#D8D5CD] [outline-offset:-0.75px] rounded-[999px]"
+                ></div>
+                <div
+                  data-pencil-name="Task Main"
+                  class="box-border [flex:1_1_0] h-fit flex flex-col gap-[4px] justify-start items-start"
+                >
+                  <div
+                    data-pencil-name="Task Title"
+                    class="text-[14px]/[normal] box-border w-full text-[#191816] font-[Inter,system-ui,sans-serif] font-medium text-left"
+                  >
+                    Finalize SQLite backup pruning edge cases
+                  </div>
+                  <div
+                    data-pencil-name="Task Meta Row"
+                    class="box-border w-fit h-fit shrink-0 flex flex-row gap-[8px] justify-start items-center"
+                  >
+                    <div
+                      data-pencil-name="Theme Dot"
+                      class="box-border w-[6px] shrink-0 h-[6px] bg-[#D95D39] rounded-[50%]"
+                    ></div>
+                    <div
+                      data-pencil-name="Task Meta"
+                      class="text-[12px]/[normal] box-border text-[#96928A] font-[Inter,system-ui,sans-serif] font-normal text-left [white-space:nowrap]"
+                    >
+                      Product · Launch TNM v1 · Est 45m
+                    </div>
+                  </div>
+                </div>
+                <div
+                  data-pencil-name="Task Right"
+                  class="box-border w-fit shrink-0 h-fit flex flex-row gap-[10px] justify-start items-center"
+                >
+                  <div
+                    data-pencil-name="Timer Trigger"
+                    class="box-border w-[28px] shrink-0 h-[28px] flex flex-row gap-0 justify-center items-center rounded-[7px]"
+                  >
+                    <svg
+                      data-pencil-name="Timer Icon"
+                      viewBox="0 0 13 13"
+                      preserveAspectRatio="xMidYMid meet"
+                      data-icon-name="play"
+                      data-icon-set="phosphor"
+                      xmlns="http://www.w3.org/2000/svg"
+                      class="box-border w-[13px] shrink-0 h-[13px] overflow-visible"
+                    >
+                      <path
+                        d="M4.063 11.781q-.204 0-.407-.101-.203-.102-.304-.305-.102-.203-.102-.406v-8.938q0-.203 .102-.406 .101-.203 .304-.305 .203-.101 .432-.101 .228 0 .381 .101l7.312 4.469q.407 .254 .407 .711 0 .457-.407 .711l-7.312 4.469q-.153 .101-.406 .101zM4.063 2.031v8.938l7.312-4.469z"
+                        fill="#96928a"
+                      />
+                    </svg>
+                  </div>
+                  <div
+                    data-pencil-name="Task Tracked"
+                    class="text-[12px]/[normal] box-border text-[#96928A] font-['Bai_Jamjuree',system-ui,sans-serif] font-normal text-left [white-space:nowrap]"
+                  >
+                    55m
+                  </div>
+                </div>
+              </div>
+              <div
+                data-pencil-name="Task Draft weekly budget &amp; reconcile subscriptions"
+                class="[box-sizing:content-box] w-[852px] h-[59.5px] shrink-0 flex flex-row gap-[12px] p-[12px_8px] justify-start items-center [border-width:0px_0px_1px_0px] [border-style:solid] [border-color:#EAE8E3] [margin:0px_0px_-0.5px_0px]"
+              >
+                <div
+                  data-pencil-name="Task Check"
+                  class="box-border w-[17px] shrink-0 h-[17px] flex flex-row gap-0 justify-center items-center bg-[#FFFFFF] [outline:1.5px_solid_#D8D5CD] [outline-offset:-0.75px] rounded-[999px]"
+                ></div>
+                <div
+                  data-pencil-name="Task Main"
+                  class="box-border [flex:1_1_0] h-fit flex flex-col gap-[4px] justify-start items-start"
+                >
+                  <div
+                    data-pencil-name="Task Title"
+                    class="text-[14px]/[normal] box-border w-full text-[#191816] font-[Inter,system-ui,sans-serif] font-medium text-left"
+                  >
+                    Draft weekly budget &amp; reconcile subscriptions
+                  </div>
+                  <div
+                    data-pencil-name="Task Meta Row"
+                    class="box-border w-fit h-fit shrink-0 flex flex-row gap-[8px] justify-start items-center"
+                  >
+                    <div
+                      data-pencil-name="Theme Dot"
+                      class="box-border w-[6px] shrink-0 h-[6px] bg-[#C67D1E] rounded-[50%]"
+                    ></div>
+                    <div
+                      data-pencil-name="Task Meta"
+                      class="text-[12px]/[normal] box-border text-[#96928A] font-[Inter,system-ui,sans-serif] font-normal text-left [white-space:nowrap]"
+                    >
+                      Finance · Est 30m
+                    </div>
+                  </div>
+                </div>
+                <div
+                  data-pencil-name="Task Right"
+                  class="box-border w-fit shrink-0 h-fit flex flex-row gap-[10px] justify-start items-center"
+                >
+                  <div
+                    data-pencil-name="Timer Trigger"
+                    class="box-border w-[28px] shrink-0 h-[28px] flex flex-row gap-0 justify-center items-center rounded-[7px]"
+                  >
+                    <svg
+                      data-pencil-name="Timer Icon"
+                      viewBox="0 0 13 13"
+                      preserveAspectRatio="xMidYMid meet"
+                      data-icon-name="play"
+                      data-icon-set="phosphor"
+                      xmlns="http://www.w3.org/2000/svg"
+                      class="box-border w-[13px] shrink-0 h-[13px] overflow-visible"
+                    >
+                      <path
+                        d="M4.063 11.781q-.204 0-.407-.101-.203-.102-.304-.305-.102-.203-.102-.406v-8.938q0-.203 .102-.406 .101-.203 .304-.305 .203-.101 .432-.101 .228 0 .381 .101l7.312 4.469q.407 .254 .407 .711 0 .457-.407 .711l-7.312 4.469q-.153 .101-.406 .101zM4.063 2.031v8.938l7.312-4.469z"
+                        fill="#96928a"
+                      />
+                    </svg>
+                  </div>
+                  <div
+                    data-pencil-name="Task Tracked"
+                    class="text-[12px]/[normal] box-border text-[#96928A] font-['Bai_Jamjuree',system-ui,sans-serif] font-normal text-left [white-space:nowrap]"
+                  >
+                    —
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div
+            data-pencil-name="Completed Section"
+            class="box-border w-full h-fit shrink-0 flex flex-col gap-[6px] justify-start items-start"
+          >
+            <div
+              data-pencil-name="Completed Header"
+              class="box-border w-full h-fit shrink-0 flex flex-row gap-[8px] justify-start items-center"
+            >
+              <div
+                data-pencil-name="Completed Eyebrow"
+                class="text-[11px]/[normal] box-border text-[#96928A] font-[Inter,system-ui,sans-serif] font-semibold tracking-[0.9px] text-left [white-space:nowrap]"
+              >
+                COMPLETED
+              </div>
+              <div
+                data-pencil-name="Completed Count"
+                class="text-[11.5px]/[normal] box-border text-[#96928A] font-['Bai_Jamjuree',system-ui,sans-serif] font-medium text-left [white-space:nowrap]"
+              >
+                1
+              </div>
+            </div>
+            <div
+              data-pencil-name="Completed Task"
+              class="[box-sizing:content-box] w-[852px] h-[59.5px] shrink-0 flex flex-row gap-[12px] p-[12px_8px] justify-start items-center [border-width:1px_0px_0px_0px] [border-style:solid] [border-color:#EAE8E3] [margin:-0.5px_0px_0px_0px]"
+            >
+              <div
+                data-pencil-name="Task Check"
+                class="box-border w-[17px] shrink-0 h-[17px] flex flex-row gap-0 justify-center items-center bg-[#2A8C68] [outline:1.5px_solid_#2A8C68] [outline-offset:-0.75px] rounded-[999px]"
+              >
+                <svg
+                  data-pencil-name="Task Check Icon"
+                  viewBox="0 0 10 10"
+                  preserveAspectRatio="xMidYMid meet"
+                  data-icon-name="check"
+                  data-icon-set="phosphor"
+                  xmlns="http://www.w3.org/2000/svg"
+                  class="box-border w-[10px] shrink-0 h-[10px] overflow-visible"
+                >
+                  <path
+                    d="M4.063 7.5q-.118 0-.235-.078l-2.187-2.188q-.078-.117-.059-.234 .02-.117 .098-.195 .078-.078 .195-.098 .117-.019 .234 .059l1.954 1.992 4.14-4.18q.117-.078 .235-.058 .117 .019 .195 .097 .078 .078 .097 .196 .02 .117-.058 .234l-4.375 4.375q-.117 .078-.234 .078z"
+                    fill="#ffffff"
+                  />
+                </svg>
+              </div>
+              <div
+                data-pencil-name="Task Main"
+                class="box-border [flex:1_1_0] h-fit flex flex-col gap-[4px] justify-start items-start"
+              >
+                <div
+                  data-pencil-name="Task Title"
+                  class="text-[14px]/[normal] box-border w-full text-[#96928A] font-[Inter,system-ui,sans-serif] font-medium text-left"
+                >
+                  45-minute strength workout
+                </div>
+                <div
+                  data-pencil-name="Task Meta Row"
+                  class="box-border w-fit h-fit shrink-0 flex flex-row gap-[8px] justify-start items-center"
+                >
+                  <div
+                    data-pencil-name="Theme Dot"
+                    class="box-border w-[6px] shrink-0 h-[6px] opacity-[0.5] bg-[#2A8C68] rounded-[50%]"
+                  ></div>
+                  <div
+                    data-pencil-name="Task Meta"
+                    class="text-[12px]/[normal] box-border text-[#96928A] font-[Inter,system-ui,sans-serif] font-normal text-left [white-space:nowrap]"
+                  >
+                    Health · Consistent morning training
+                  </div>
+                </div>
+              </div>
+              <div
+                data-pencil-name="Task Right"
+                class="box-border w-fit shrink-0 h-fit flex flex-row gap-[10px] justify-start items-center"
+              >
+                <div
+                  data-pencil-name="Task Tracked"
+                  class="text-[12px]/[normal] box-border text-[#96928A] font-['Bai_Jamjuree',system-ui,sans-serif] font-normal text-left [white-space:nowrap]"
+                >
+                  45m
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div
+          data-pencil-name="Right Rail"
+          class="[box-sizing:content-box] w-[299.5px] shrink-0 h-[920px] flex flex-col gap-[20px] p-[22px_26px_24px_26px] justify-start items-start bg-[#FFFFFF] [border-width:0px_0px_0px_1px] [border-style:solid] [border-color:#EAE8E3] [margin:0px_0px_0px_-0.5px]"
+        >
+          <div
+            data-pencil-name="Rail Header"
+            class="box-border w-full h-fit shrink-0 flex flex-row gap-[8px] justify-start items-center"
+          >
+            <div
+              data-pencil-name="Rail Title"
+              class="text-[11px]/[normal] box-border [flex:1_1_0] text-[#5F5C56] font-[Inter,system-ui,sans-serif] font-semibold tracking-[0.9px] text-left"
+            >
+              DAY OVERVIEW
+            </div>
+            <div
+              data-pencil-name="Collapse Rail Button"
+              class="box-border w-[24px] shrink-0 h-[24px] flex flex-row gap-0 justify-center items-center rounded-[6px]"
+            >
+              <svg
+                data-pencil-name="Collapse Rail Icon"
+                viewBox="0 0 13 13"
+                preserveAspectRatio="xMidYMid meet"
+                data-icon-name="caret-double-right"
+                data-icon-set="phosphor"
+                xmlns="http://www.w3.org/2000/svg"
+                class="box-border w-[13px] shrink-0 h-[13px] overflow-visible"
+              >
+                <path
+                  d="M7.211 6.805l-4.063 4.062q-.152 .102-.304 .102-.153 0-.28-.127-.126-.127-.126-.279 0-.153 .101-.305l3.809-3.758-3.809-3.758q-.101-.152-.076-.304 .025-.153 .127-.254 .101-.102 .254-.127 .152-.026 .304 .076l4.063 4.062q.102 .153 .102 .305 0 .152-.102 .305zM11.273 6.195l-4.062-4.062q-.152-.102-.305-.076-.152 .025-.254 .127-.101 .101-.127 .254-.025 .152 .077 .304l3.808 3.758-3.808 3.758q-.102 .152-.102 .305 0 .152 .127 .279 .127 .127 .279 .127 .153 0 .305-.102l4.062-4.062q.102-.153 .102-.305 0-.152-.102-.305z"
+                  fill="#96928a"
+                />
+              </svg>
+            </div>
+          </div>
+          <div
+            data-pencil-name="Day Progress Section"
+            class="box-border w-full h-fit shrink-0 flex flex-col gap-[10px] justify-start items-start"
+          >
+            <div
+              data-pencil-name="Progress Figure Row"
+              class="box-border w-full h-fit shrink-0 flex flex-row gap-[8px] justify-start items-end"
+            >
+              <div
+                data-pencil-name="Progress Pct"
+                class="text-[28px]/[normal] box-border text-[#191816] font-['Bai_Jamjuree',system-ui,sans-serif] font-semibold tracking-[-1px] text-left [white-space:nowrap]"
+              >
+                25%
+              </div>
+              <div
+                data-pencil-name="Progress Caption Wrap"
+                class="box-border [flex:1_1_0] h-fit flex flex-row gap-0 p-[0px_0px_4px_0px] justify-start items-start"
+              >
+                <div
+                  data-pencil-name="Progress Caption"
+                  class="text-[12.5px]/[normal] box-border text-[#96928A] font-[Inter,system-ui,sans-serif] font-normal text-left [white-space:nowrap]"
+                >
+                  of today's plan done
+                </div>
+              </div>
+            </div>
+            <div
+              data-pencil-name="Day Progress Track"
+              class="box-border w-full h-[4px] shrink-0 flex flex-row gap-0 justify-start items-start bg-[#F1F0EC] rounded-[99px] overflow-hidden"
+            >
+              <div
+                data-pencil-name="Day Progress Fill"
+                class="box-border w-[61px] shrink-0 h-[4px] bg-[#D95D39] rounded-[99px]"
+              ></div>
+            </div>
+            <div
+              data-pencil-name="Progress Meta Row"
+              class="box-border w-full h-fit shrink-0 flex flex-row gap-[8px] justify-start items-center"
+            >
+              <div
+                data-pencil-name="Progress Tasks Meta"
+                class="text-[11.5px]/[normal] box-border [flex:1_1_0] text-[#96928A] font-[Inter,system-ui,sans-serif] font-normal text-left"
+              >
+                1 completed · 3 remaining
+              </div>
+              <div
+                data-pencil-name="Progress Overdue Meta"
+                class="text-[11.5px]/[normal] box-border text-[#C4322B] font-[Inter,system-ui,sans-serif] font-medium text-left [white-space:nowrap]"
+              >
+                1 overdue
+              </div>
+            </div>
+          </div>
+          <div
+            data-pencil-name="Active Goals Section"
+            class="[box-sizing:content-box] w-[248px] h-[176.5px] shrink-0 flex flex-col gap-[12px] p-[20px_0px_0px_0px] justify-start items-start [border-width:1px_0px_0px_0px] [border-style:solid] [border-color:#EAE8E3] [margin:-0.5px_0px_0px_0px]"
+          >
+            <div
+              data-pencil-name="Goals Header"
+              class="box-border w-full h-fit shrink-0 flex flex-row gap-[8px] justify-start items-center"
+            >
+              <div
+                data-pencil-name="Goals Eyebrow"
+                class="text-[11px]/[normal] box-border [flex:1_1_0] text-[#5F5C56] font-[Inter,system-ui,sans-serif] font-semibold tracking-[0.9px] text-left"
+              >
+                ACTIVE GOALS
+              </div>
+              <div
+                data-pencil-name="Goals All Link"
+                class="box-border w-fit shrink-0 h-fit flex flex-row gap-[3px] justify-start items-center"
+              >
+                <div
+                  data-pencil-name="Goals All Text"
+                  class="text-[12px]/[normal] box-border text-[#96928A] font-[Inter,system-ui,sans-serif] font-medium text-left [white-space:nowrap]"
+                >
+                  All
+                </div>
+                <svg
+                  data-pencil-name="Goals All Arrow"
+                  viewBox="0 0 11 11"
+                  preserveAspectRatio="xMidYMid meet"
+                  data-icon-name="arrow-right"
+                  data-icon-set="phosphor"
+                  xmlns="http://www.w3.org/2000/svg"
+                  class="box-border w-[11px] shrink-0 h-[11px] overflow-visible"
+                >
+                  <path
+                    d="M9.539 5.758l-3.094 3.094q-.129 .086-.257 .086-.129 0-.237-.108-.107-.107-.107-.236 0-.129 .086-.258l2.535-2.492h-6.746q-.129 0-.237-.108-.107-.107-.107-.236 0-.129 .107-.236 .108-.108 .237-.108h6.746l-2.535-2.492q-.086-.129-.065-.258 .022-.129 .108-.215 .086-.086 .215-.107 .128-.021 .257 .064l3.094 3.094q.086 .129 .086 .258 0 .129-.086 .258z"
+                    fill="#96928a"
+                  />
+                </svg>
+              </div>
+            </div>
+            <div
+              data-pencil-name="Goal Launch My Planner v1"
+              class="box-border w-full h-fit shrink-0 flex flex-col gap-[7px] p-[6px_0px] justify-start items-start"
+            >
+              <div
+                data-pencil-name="Goal Header"
+                class="box-border w-full h-fit shrink-0 flex flex-row gap-[8px] justify-start items-center"
+              >
+                <div
+                  data-pencil-name="Goal Title"
+                  class="text-[13px]/[normal] box-border [flex:1_1_0] text-[#191816] font-[Inter,system-ui,sans-serif] font-medium text-left"
+                >
+                  Launch TNM v1
+                </div>
+                <div
+                  data-pencil-name="Goal Time"
+                  class="text-[11.5px]/[normal] box-border text-[#96928A] font-['Bai_Jamjuree',system-ui,sans-serif] font-normal text-left [white-space:nowrap]"
+                >
+                  2h 15m
+                </div>
+              </div>
+              <div
+                data-pencil-name="Goal Track"
+                class="box-border w-full h-[3px] shrink-0 flex flex-row gap-0 justify-start items-start bg-[#F1F0EC] rounded-[99px] overflow-hidden"
+              >
+                <div
+                  data-pencil-name="Goal Fill"
+                  class="box-border w-[146px] shrink-0 h-[3px] bg-[#D95D39] rounded-[99px]"
+                ></div>
+              </div>
+              <div
+                data-pencil-name="Goal Sub"
+                class="text-[11.5px]/[normal] box-border text-[#96928A] font-[Inter,system-ui,sans-serif] font-normal text-left [white-space:nowrap]"
+              >
+                3 of 5 tasks · Due Dec 20
+              </div>
+            </div>
+            <div
+              data-pencil-name="Goal Consistent morning training"
+              class="box-border w-full h-fit shrink-0 flex flex-col gap-[7px] p-[6px_0px] justify-start items-start"
+            >
+              <div
+                data-pencil-name="Goal Header"
+                class="box-border w-full h-fit shrink-0 flex flex-row gap-[8px] justify-start items-center"
+              >
+                <div
+                  data-pencil-name="Goal Title"
+                  class="text-[13px]/[normal] box-border [flex:1_1_0] text-[#191816] font-[Inter,system-ui,sans-serif] font-medium text-left"
+                >
+                  Consistent morning training
+                </div>
+                <div
+                  data-pencil-name="Goal Time"
+                  class="text-[11.5px]/[normal] box-border text-[#96928A] font-['Bai_Jamjuree',system-ui,sans-serif] font-normal text-left [white-space:nowrap]"
+                >
+                  1h 30m
+                </div>
+              </div>
+              <div
+                data-pencil-name="Goal Track"
+                class="box-border w-full h-[3px] shrink-0 flex flex-row gap-0 justify-start items-start bg-[#F1F0EC] rounded-[99px] overflow-hidden"
+              >
+                <div
+                  data-pencil-name="Goal Fill"
+                  class="box-border w-[183px] shrink-0 h-[3px] bg-[#2A8C68] rounded-[99px]"
+                ></div>
+              </div>
+              <div
+                data-pencil-name="Goal Sub"
+                class="text-[11.5px]/[normal] box-border text-[#96928A] font-[Inter,system-ui,sans-serif] font-normal text-left [white-space:nowrap]"
+              >
+                3 of 4 tasks · Due Dec 8
+              </div>
+            </div>
+          </div>
+          <div
+            data-pencil-name="Time Today Section"
+            class="[box-sizing:content-box] w-[248px] h-[162.5px] shrink-0 flex flex-col gap-[12px] p-[20px_0px_0px_0px] justify-start items-start [border-width:1px_0px_0px_0px] [border-style:solid] [border-color:#EAE8E3] [margin:-0.5px_0px_0px_0px]"
+          >
+            <div
+              data-pencil-name="Time Log Header"
+              class="box-border w-full h-fit shrink-0 flex flex-row gap-[8px] justify-start items-center"
+            >
+              <div
+                data-pencil-name="Time Log Eyebrow"
+                class="text-[11px]/[normal] box-border [flex:1_1_0] text-[#5F5C56] font-[Inter,system-ui,sans-serif] font-semibold tracking-[0.9px] text-left"
+              >
+                TIME TODAY
+              </div>
+              <div
+                data-pencil-name="Time Log Total"
+                class="text-[11.5px]/[normal] box-border text-[#191816] font-['Bai_Jamjuree',system-ui,sans-serif] font-medium text-left [white-space:nowrap]"
+              >
+                2h 22m
+              </div>
+            </div>
+            <div
+              data-pencil-name="Session Row 1"
+              class="box-border w-full h-fit shrink-0 flex flex-row gap-[10px] justify-start items-center"
+            >
+              <div
+                data-pencil-name="Session Copy 1"
+                class="box-border [flex:1_1_0] h-fit flex flex-col gap-[2px] justify-start items-start"
+              >
+                <div
+                  data-pencil-name="Session Title 1"
+                  class="text-[12.5px]/[normal] box-border w-full text-[#191816] font-[Inter,system-ui,sans-serif] font-medium text-left"
+                >
+                  Voice input &amp; AI switching
+                </div>
+                <div
+                  data-pencil-name="Session Range 1"
+                  class="text-[11px]/[normal] box-border text-[#96928A] font-['Bai_Jamjuree',system-ui,sans-serif] font-normal text-left [white-space:nowrap]"
+                >
+                  12:24 – now
+                </div>
+              </div>
+              <div
+                data-pencil-name="Session Dur 1"
+                class="text-[12px]/[normal] box-border text-[#D95D39] font-['Bai_Jamjuree',system-ui,sans-serif] font-semibold text-left [white-space:nowrap]"
+              >
+                42m
+              </div>
+            </div>
+            <div
+              data-pencil-name="Session Row 2"
+              class="box-border w-full h-fit shrink-0 flex flex-row gap-[10px] justify-start items-center"
+            >
+              <div
+                data-pencil-name="Session Copy 2"
+                class="box-border [flex:1_1_0] h-fit flex flex-col gap-[2px] justify-start items-start"
+              >
+                <div
+                  data-pencil-name="Session Title 2"
+                  class="text-[12.5px]/[normal] box-border w-full text-[#5F5C56] font-[Inter,system-ui,sans-serif] font-normal text-left"
+                >
+                  SQLite backup edge cases
+                </div>
+                <div
+                  data-pencil-name="Session Range 2"
+                  class="text-[11px]/[normal] box-border text-[#96928A] font-['Bai_Jamjuree',system-ui,sans-serif] font-normal text-left [white-space:nowrap]"
+                >
+                  09:15 – 10:10
+                </div>
+              </div>
+              <div
+                data-pencil-name="Session Dur 2"
+                class="text-[12px]/[normal] box-border text-[#96928A] font-['Bai_Jamjuree',system-ui,sans-serif] font-normal text-left [white-space:nowrap]"
+              >
+                55m
+              </div>
+            </div>
+            <div
+              data-pencil-name="Session Row 3"
+              class="box-border w-full h-fit shrink-0 flex flex-row gap-[10px] justify-start items-center"
+            >
+              <div
+                data-pencil-name="Session Copy 3"
+                class="box-border [flex:1_1_0] h-fit flex flex-col gap-[2px] justify-start items-start"
+              >
+                <div
+                  data-pencil-name="Session Title 3"
+                  class="text-[12.5px]/[normal] box-border w-full text-[#5F5C56] font-[Inter,system-ui,sans-serif] font-normal text-left"
+                >
+                  45-minute strength workout
+                </div>
+                <div
+                  data-pencil-name="Session Range 3"
+                  class="text-[11px]/[normal] box-border text-[#96928A] font-['Bai_Jamjuree',system-ui,sans-serif] font-normal text-left [white-space:nowrap]"
+                >
+                  07:30 – 08:15
+                </div>
+              </div>
+              <div
+                data-pencil-name="Session Dur 3"
+                class="text-[12px]/[normal] box-border text-[#96928A] font-['Bai_Jamjuree',system-ui,sans-serif] font-normal text-left [white-space:nowrap]"
+              >
+                45m
+              </div>
+            </div>
+          </div>
+          <div
+            data-pencil-name="Rail Spacer"
+            class="box-border w-full [flex:1_1_0] flex flex-row gap-0 justify-start items-start"
+          ></div>
+          <div
+            data-pencil-name="Rail Footer"
+            class="[box-sizing:content-box] w-[248px] h-[91.5px] shrink-0 flex flex-col gap-[12px] p-[16px_0px_0px_0px] justify-start items-start [border-width:1px_0px_0px_0px] [border-style:solid] [border-color:#EAE8E3] [margin:-0.5px_0px_0px_0px]"
+          >
+            <div
+              data-pencil-name="Tomorrow Strip"
+              class="box-border w-full h-fit shrink-0 flex flex-row gap-[10px] p-[10px_12px] justify-start items-center bg-[#F8F7F5] rounded-[8px]"
+            >
+              <svg
+                data-pencil-name="Tomorrow Icon"
+                viewBox="0 0 14 14"
+                preserveAspectRatio="xMidYMid meet"
+                data-icon-name="calendar-blank"
+                data-icon-set="phosphor"
+                xmlns="http://www.w3.org/2000/svg"
+                class="box-border w-[14px] shrink-0 h-[14px] overflow-visible"
+              >
+                <path
+                  d="M11.375 1.75h-1.312v-.437q0-.165-.137-.301-.137-.137-.301-.137-.164 0-.301 .137-.136 .136-.136 .301v.437h-4.375v-.437q0-.165-.137-.301-.137-.137-.301-.137-.164 0-.301 .137-.136 .136-.136 .301v.437h-1.313q-.383 0-.629 .246-.246 .246-.246 .629v8.75q0 .383 .246 .629 .246 .246 .629 .246h8.75q.383 0 .629-.246 .246-.246 .246-.629v-8.75q0-.383-.246-.629-.246-.246-.629-.246zM3.938 2.625v.438q0 .164 .136 .3 .137 .137 .301 .137 .164 0 .301-.137 .137-.136 .137-.3v-.438h4.375v.438q0 .164 .136 .3 .137 .137 .301 .137 .164 0 .301-.137 .137-.136 .137-.3v-.438h1.312v1.75h-8.75v-1.75zM11.375 11.375h-8.75v-6.125h8.75z"
+                  fill="#5f5c56"
+                />
+              </svg>
+              <div
+                data-pencil-name="Tomorrow Copy"
+                class="box-border [flex:1_1_0] h-fit flex flex-col gap-[1px] justify-start items-start"
+              >
+                <div
+                  data-pencil-name="Tomorrow Title"
+                  class="text-[12.5px]/[normal] box-border text-[#191816] font-[Inter,system-ui,sans-serif] font-semibold text-left [white-space:nowrap]"
+                >
+                  Tomorrow
+                </div>
+                <div
+                  data-pencil-name="Tomorrow Count"
+                  class="text-[11.5px]/[normal] box-border text-[#96928A] font-[Inter,system-ui,sans-serif] font-normal text-left [white-space:nowrap]"
+                >
+                  2 tasks planned
+                </div>
+              </div>
+              <div
+                data-pencil-name="Tomorrow Link"
+                class="box-border w-fit shrink-0 h-fit flex flex-row gap-[3px] justify-start items-center"
+              >
+                <div
+                  data-pencil-name="Tomorrow Link Label"
+                  class="text-[12px]/[normal] box-border text-[#D95D39] font-[Inter,system-ui,sans-serif] font-medium text-left [white-space:nowrap]"
+                >
+                  Plan
+                </div>
+                <svg
+                  data-pencil-name="Tomorrow Link Arrow"
+                  viewBox="0 0 11 11"
+                  preserveAspectRatio="xMidYMid meet"
+                  data-icon-name="arrow-right"
+                  data-icon-set="phosphor"
+                  xmlns="http://www.w3.org/2000/svg"
+                  class="box-border w-[11px] shrink-0 h-[11px] overflow-visible"
+                >
+                  <path
+                    d="M9.539 5.758l-3.094 3.094q-.129 .086-.257 .086-.129 0-.237-.108-.107-.107-.107-.236 0-.129 .086-.258l2.535-2.492h-6.746q-.129 0-.237-.108-.107-.107-.107-.236 0-.129 .107-.236 .108-.108 .237-.108h6.746l-2.535-2.492q-.086-.129-.065-.258 .022-.129 .108-.215 .086-.086 .215-.107 .128-.021 .257 .064l3.094 3.094q.086 .129 .086 .258 0 .129-.086 .258z"
+                    fill="#d95d39"
+                  />
+                </svg>
+              </div>
+            </div>
+            <div
+              data-pencil-name="Weekly Review Note"
+              class="box-border w-full h-fit shrink-0 flex flex-row gap-[7px] p-[0px_2px] justify-start items-center"
+            >
+              <svg
+                data-pencil-name="Review Bell Icon"
+                viewBox="0 0 12 12"
+                preserveAspectRatio="xMidYMid meet"
+                data-icon-name="bell"
+                data-icon-set="phosphor"
+                xmlns="http://www.w3.org/2000/svg"
+                class="box-border w-[12px] shrink-0 h-[12px] overflow-visible"
+              >
+                <path
+                  d="M10.359 8.25q-.609-1.078-.609-3v-.328q0-1.031-.516-1.899-.515-.867-1.359-1.382-.844-.516-1.828-.516h-.047q-.75 0-1.43 .281-.679 .282-1.218 .821-.539 .539-.821 1.218-.281 .68-.281 1.43v.375q0 1.922-.609 3-.094 .188-.094 .375 0 .188 .094 .375 .093 .188 .281 .281 .187 .094 .375 .094h1.828q0 .797 .539 1.336 .539 .539 1.336 .539 .797 0 1.336-.539 .539-.539 .539-1.336h1.828q.188 0 .375-.094 .188-.093 .281-.281 .094-.187 .094-.375 0-.187-.094-.375zM6 10.5q-.469 0-.797-.328-.328-.328-.328-.797h2.25q0 .469-.328 .797-.328 .328-.797 .328zM2.297 8.625q.703-1.219 .703-3.375v-.375q0-.609 .234-1.148 .235-.539 .657-.961 .422-.422 .961-.657 .539-.234 1.148-.234h.047q.797 0 1.476 .422 .68 .422 1.079 1.101 .398 .68 .398 1.524v.328q0 2.156 .703 3.375z"
+                  fill="#96928a"
+                />
+              </svg>
+              <div
+                data-pencil-name="Review Note Text"
+                class="text-[11.5px]/[normal] box-border text-[#96928A] font-[Inter,system-ui,sans-serif] font-normal text-left [white-space:nowrap]"
+              >
+                Weekly review · Sundays 6:00 PM
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div
+        data-pencil-name="AI Floating Island"
+        class="box-border w-[184px] h-[40px] absolute left-[628px] top-[900px] flex flex-row gap-[10px] p-[0px_7px_0px_14px] justify-start items-center bg-[#191816] [border:1px_solid_#2F2D29] rounded-[999px] [z-index:2]"
+      >
+        <svg
+          data-pencil-name="Island Sparkle"
+          viewBox="0 0 15 15"
+          preserveAspectRatio="xMidYMid meet"
+          data-icon-name="sparkle"
+          data-icon-set="phosphor"
+          xmlns="http://www.w3.org/2000/svg"
+          class="box-border w-[15px] shrink-0 h-[15px] overflow-visible"
+        >
+          <path
+            d="M11.602 7.559l-3.047-1.114-1.114-3.047q-.117-.293-.351-.468-.235-.176-.527-.176-.293 0-.528 .176-.234 .175-.351 .468l-1.114 3.047-3.047 1.114q-.293 .117-.468 .351-.176 .235-.176 .528 0 .292 .176 .527 .175 .234 .468 .351l3.047 1.114 1.114 3.047q.117 .293 .351 .468 .235 .176 .528 .176 .292 0 .527-.176 .234-.175 .351-.468l1.114-3.047 3.047-1.114q.293-.117 .468-.351 .176-.235 .176-.527 0-.293-.176-.528-.175-.234-.468-.351zM8.262 9.551q-.41 .176-.586 .586l-1.113 3.047-1.114-3.047q-.176-.41-.586-.586l-3.047-1.113 3.047-1.114q.41-.176 .586-.586l1.114-3.047 1.113 3.047q.176 .41 .586 .586l3.047 1.114zM8.438 2.344q0-.176 .146-.323 .146-.146 .322-.146h.938v-.937q0-.176 .146-.323 .147-.146 .323-.146 .175 0 .322 .146 .146 .147 .146 .323v.937h.938q.176 0 .322 .146 .147 .147 .147 .323 0 .176-.147 .322-.146 .147-.322 .147h-.938v.937q0 .176-.146 .322-.147 .147-.322 .147-.176 0-.323-.147-.146-.146-.146-.322v-.937h-.938q-.176 0-.322-.147-.146-.146-.146-.322zM14.531 5.156q0 .176-.146 .323-.147 .146-.322 .146h-.469v.469q0 .176-.147 .322-.146 .147-.322 .147-.176 0-.322-.147-.147-.146-.147-.322v-.469h-.468q-.176 0-.323-.146-.146-.147-.146-.323 0-.176 .146-.322 .147-.146 .323-.146h.468v-.469q0-.176 .147-.323 .146-.146 .322-.146 .176 0 .322 .146 .147 .147 .147 .323v.469h.469q.175 0 .322 .146 .146 .146 .146 .322z"
+            fill="#d95d39"
+          />
+        </svg>
+        <div
+          data-pencil-name="Island Prompt"
+          class="text-[12.5px]/[normal] box-border [flex:1_1_0] text-[#F5F3EF] font-[Inter,system-ui,sans-serif] font-medium text-left"
+        >
+          Ask TNM AI
+        </div>
+        <div
+          data-pencil-name="Island Mic Button"
+          class="box-border w-[26px] shrink-0 h-[26px] flex flex-row gap-0 justify-center items-center bg-[#2B2925] rounded-[999px]"
+        >
+          <svg
+            data-pencil-name="Island Mic Icon"
+            viewBox="0 0 13 13"
+            preserveAspectRatio="xMidYMid meet"
+            data-icon-name="microphone"
+            data-icon-set="phosphor"
+            xmlns="http://www.w3.org/2000/svg"
+            class="box-border w-[13px] shrink-0 h-[13px] overflow-visible"
+          >
+            <path
+              d="M6.5 8.938q1.016 0 1.727-.711 .711-.711 .711-1.727v-3.25q0-1.016-.711-1.727-.711-.71-1.727-.71-1.016 0-1.727 .71-.71 .711-.71 1.727v3.25q0 1.016 .71 1.727 .711 .711 1.727 .711zM4.875 3.25q0-.66 .482-1.143 .483-.482 1.143-.482 .66 0 1.143 .482 .482 .483 .482 1.143v3.25q0 .66-.482 1.143-.483 .482-1.143 .482-.66 0-1.143-.482-.482-.483-.482-1.143zM10.563 6.957q-.204 1.422-1.219 2.438-1.016 1.015-2.438 1.168v1.218q0 .153-.127 .28-.127 .127-.279 .127-.152 0-.279-.127-.127-.127-.127-.28v-1.218q-1.422-.153-2.438-1.168-1.015-1.016-1.168-2.438-.05-.254 .127-.381 .178-.127 .406-.025 .229 .101 .229 .304 .152 1.219 1.092 2.057 .939 .838 2.158 .838 1.219 0 2.158-.838 .94-.838 1.092-2.057 0-.203 .229-.304 .228-.102 .406 .025 .178 .127 .178 .381z"
+              fill="#e5e2dc"
+            />
+          </svg>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>

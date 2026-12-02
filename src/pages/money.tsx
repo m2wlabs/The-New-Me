@@ -27,6 +27,7 @@ import {
   Progress,
   RailHeader,
   SegmentedControl,
+  SelectField,
   currentMonth,
   entryMinutes,
   fmtDateShort,
@@ -382,92 +383,75 @@ export function MoneyPage() {
         </div>
       </div>
 
-      {/* Hairline-divided Quick Log Bar */}
-      <form className="money-quick-bar" onSubmit={add}>
-        <div className="mq-zone mq-dir">
-          <button
-            type="button"
-            className={`mq-dir-btn${direction === "out" ? " is-active" : ""}`}
-            onClick={() => setDirection("out")}
-          >
-            <span
-              className="mq-dir-dot"
-              style={{ background: direction === "out" ? "var(--danger)" : "var(--border-strong)" }}
+      {/* Quick Log with separate Out / In tabs above the entry bar */}
+      <div className="money-log-stack">
+        <SegmentedControl
+          aria-label="Transaction direction"
+          className="mq-dir-seg"
+          value={direction}
+          onValueChange={(value) => setDirection(value as "in" | "out")}
+          options={[
+            { value: "out", label: "Out" },
+            { value: "in", label: "In" },
+          ]}
+        />
+
+        <form className="money-quick-bar" onSubmit={add}>
+          <div className="mq-zone mq-amt">
+            <span className="mq-cur num">{currencySym}</span>
+            <input
+              type="text"
+              inputMode="decimal"
+              className="mq-amt-input"
+              placeholder={digits ? `0.${"0".repeat(digits)}` : "0"}
+              value={amount}
+              onChange={(e) => {
+                setAmount(e.target.value);
+                setFormError("");
+              }}
             />
-            Out
-          </button>
-          <button
-            type="button"
-            className={`mq-dir-btn${direction === "in" ? " is-active" : ""}`}
-            onClick={() => setDirection("in")}
-          >
-            <span
-              className="mq-dir-dot"
-              style={{ background: direction === "in" ? "var(--success)" : "var(--border-strong)" }}
+          </div>
+
+          <div className="mq-zone mq-desc">
+            <input
+              type="text"
+              className="mq-desc-input"
+              placeholder="Category or note — e.g. Groceries · Trader Joe's…"
+              value={desc}
+              onChange={(e) => {
+                setDesc(e.target.value);
+                setFormError("");
+              }}
             />
-            In
-          </button>
-        </div>
+          </div>
 
-        <div className="mq-zone mq-amt">
-          <span className="mq-cur num">{currencySym}</span>
-          <input
-            type="text"
-            inputMode="decimal"
-            className="mq-amt-input"
-            placeholder={digits ? `0.${"0".repeat(digits)}` : "0"}
-            value={amount}
-            onChange={(e) => {
-              setAmount(e.target.value);
-              setFormError("");
-            }}
-          />
-        </div>
+          <div className="mq-meta">
+            <SelectField
+              className="mq-ghost-select"
+              ariaLabel="Goal or task"
+              value={link}
+              onChange={setLink}
+              options={linkOptions}
+            />
+            <input
+              type="date"
+              aria-label="Entry date"
+              className="mq-date-input"
+              value={date}
+              onChange={(e) => setDate(e.target.value)}
+            />
+          </div>
 
-        <div className="mq-zone mq-desc">
-          <input
-            type="text"
-            className="mq-desc-input"
-            placeholder="Category or note — e.g. Groceries · Trader Joe's…"
-            value={desc}
-            onChange={(e) => {
-              setDesc(e.target.value);
-              setFormError("");
-            }}
-          />
-        </div>
-
-        <div className="mq-meta">
-          <select
-            className="mq-ghost-select"
-            aria-label="Goal or task"
-            value={link}
-            onChange={(e) => setLink(e.target.value)}
+          <Button
+            variant="primary"
+            size="sm"
+            type="submit"
+            disabled={!amount.trim() || !desc.trim() || mut.insert.isPending}
           >
-            {linkOptions.map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label}
-              </option>
-            ))}
-          </select>
-          <input
-            type="date"
-            aria-label="Entry date"
-            className="mq-date-input"
-            value={date}
-            onChange={(e) => setDate(e.target.value)}
-          />
-        </div>
-
-        <Button
-          variant="primary"
-          size="sm"
-          type="submit"
-          disabled={!amount.trim() || !desc.trim() || mut.insert.isPending}
-        >
-          <Icon name="plus" size={12} /> Log
-        </Button>
-      </form>
+            <Icon name="plus" size={12} /> Log
+          </Button>
+        </form>
+      </div>
 
       {(recentCategories.length > 0 || formError) && (
         <div className="quick-cats-row">

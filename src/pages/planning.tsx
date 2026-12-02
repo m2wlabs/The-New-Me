@@ -52,7 +52,32 @@ import {
   useToast,
 } from "../components/ui";
 
-const SWATCHES = ["#D95D39", "#2A8C68", "#C67D1E", "#5B6B7C", "#C4322B", "#6C47B8"];
+const SWATCHES = [
+  "#D95D39",
+  "#C4322B",
+  "#E0574F",
+  "#C2456F",
+  "#A94A7E",
+  "#9B4DCA",
+  "#6C47B8",
+  "#4A5BC4",
+  "#7B5EA7",
+  "#2F6FB0",
+  "#3C8DDB",
+  "#2F8FA6",
+  "#3E6F73",
+  "#2A8C68",
+  "#4FA05F",
+  "#5A9E3D",
+  "#8A9B2F",
+  "#6B7F5E",
+  "#C67D1E",
+  "#D9A03A",
+  "#B8742E",
+  "#8C6A4A",
+  "#8A7466",
+  "#5B6B7C",
+];
 
 function greetingTime(minutes: number) {
   const h = Math.floor(minutes / 60);

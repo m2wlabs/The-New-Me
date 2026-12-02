@@ -4,6 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import * as api from "../lib/api";
 import type { AiSuggestedAction } from "../lib/api";
 import { isProviderReady, streamPlannerChat } from "../lib/aiEngine";
+import { readAiSession } from "../lib/aiSession";
 import { parseStructuredOutput } from "../lib/aiParser";
 import { startListening, type ListenHandle } from "../lib/voiceEngine";
 import {
@@ -56,6 +57,9 @@ export function AiFloatingIsland() {
   const [interim, setInterim] = useState("");
   const [appliedKeys, setAppliedKeys] = useState<Record<string, boolean>>({});
   const [showThread, setShowThread] = useState(false);
+  const [expandedHeight, setExpandedHeight] = useState(228);
+  const [settled, setSettled] = useState(false);
+  const [composerNode, setComposerNode] = useState<HTMLDivElement | null>(null);
 
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const abortRef = useRef<AbortController | null>(null);
@@ -74,9 +78,10 @@ export function AiFloatingIsland() {
     [tasks, today],
   );
 
+  const sessionId = readAiSession();
   const sessionMsgs = useMemo(
-    () => messages.filter((m) => String(m.session_id || "default") === "default"),
-    [messages],
+    () => messages.filter((m) => String(m.session_id || "default") === sessionId),
+    [messages, sessionId],
   );
   const lastAssistant = useMemo(() => {
     for (let i = sessionMsgs.length - 1; i >= 0; i--) {
@@ -85,14 +90,45 @@ export function AiFloatingIsland() {
     return null;
   }, [sessionMsgs]);
 
+  // The card unmounts on /ai and /first-run, so the observer has to follow the node
+  // instead of being attached once to the ref's first value.
   useEffect(() => {
-    if (!open) return;
-    setTimeout(() => textareaRef.current?.focus(), 60);
+    if (!composerNode) return;
+    const measure = () => {
+      const next = Math.min(
+        Math.max(Math.ceil(composerNode.offsetHeight) + 2, 180),
+        Math.floor(window.innerHeight * 0.72),
+      );
+      setExpandedHeight(next);
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(composerNode);
+    window.addEventListener("resize", measure);
+    const frame = requestAnimationFrame(measure);
+    return () => {
+      cancelAnimationFrame(frame);
+      ro.disconnect();
+      window.removeEventListener("resize", measure);
+    };
+  }, [composerNode]);
+
+  useEffect(() => {
+    if (!open) {
+      setSettled(false);
+      return;
+    }
+    const focusTimer = setTimeout(() => textareaRef.current?.focus(), 260);
+    const settleTimer = setTimeout(() => setSettled(true), 450);
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") closeAi();
     };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    return () => {
+      clearTimeout(focusTimer);
+      clearTimeout(settleTimer);
+      window.removeEventListener("keydown", onKey);
+    };
   }, [open, closeAi]);
 
   useEffect(() => {
@@ -127,7 +163,7 @@ export function AiFloatingIsland() {
     try {
       await streamPlannerChat({
         prompt: promptText,
-        sessionId: "default",
+        sessionId,
         provider: activeProvider,
         history,
         extraContext: ctxOverride,
@@ -242,29 +278,38 @@ export function AiFloatingIsland() {
 
   return (
     <>
-      <div className={`ai-island${open ? " is-expanded" : ""}`} role="region" aria-label="TNM AI">
-        {!open ? (
-          <div className="ai-island-pill">
-            <button
-              type="button"
-              className="ai-island-trigger"
-              onClick={() => openAi()}
-            >
-              <Icon name="sparkles" size={14} weight="fill" className="ai-island-sparkle" />
-              <span className="ai-island-label">Ask TNM AI</span>
-            </button>
-            <button
-              type="button"
-              className={`ai-island-mic${listening ? " is-listening" : ""}`}
-              aria-label="Voice input"
-              title="Speak to TNM AI"
-              onClick={() => void toggleVoice(true)}
-            >
-              <Icon name={listening ? "micOff" : "mic"} size={13} />
-            </button>
-          </div>
-        ) : (
-          <div className="ai-composer-card">
+      <div
+        className={`ai-island${open ? " is-expanded" : ""}${open && settled ? " is-settled" : ""}`}
+        style={{ ["--ai-expanded-h" as string]: `${expandedHeight}px` }}
+        role="region"
+        aria-label="TNM AI"
+      >
+        <div className="ai-island-pill" aria-hidden={open || undefined} inert={open}>
+          <button
+            type="button"
+            className="ai-island-trigger"
+            onClick={() => openAi()}
+          >
+            <Icon name="sparkles" size={14} weight="fill" className="ai-island-sparkle" />
+            <span className="ai-island-label">Ask TNM AI</span>
+          </button>
+          <button
+            type="button"
+            className={`ai-island-mic${listening ? " is-listening" : ""}`}
+            aria-label="Voice input"
+            title="Speak to TNM AI"
+            onClick={() => void toggleVoice(true)}
+          >
+            <Icon name={listening ? "micOff" : "mic"} size={13} />
+          </button>
+        </div>
+
+        <div
+          ref={setComposerNode}
+          className="ai-composer-card"
+          aria-hidden={!open || undefined}
+          inert={!open}
+        >
             <div className="ai-comp-head">
               <div className="ai-comp-head-left">
                 <Icon name="sparkles" size={14} weight="fill" className="ai-island-sparkle" />
@@ -446,8 +491,7 @@ export function AiFloatingIsland() {
                 </div>
               </div>
             </form>
-          </div>
-        )}
+        </div>
       </div>
 
       <AddProviderModal

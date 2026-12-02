@@ -98,6 +98,7 @@ import {
   useTimeEntries,
   useTimeMut,
   useTimer,
+  useTimerSession,
 } from "../lib/hooks";
 
 /* ----------------------------------------------------------- Phosphor Icons */
@@ -358,146 +359,249 @@ export function Textarea({
   return <textarea className={`textarea${className ? ` ${className}` : ""}`} {...props} />;
 }
 
-export function SelectField({
-  value,
-  onChange,
-  options,
-  placeholder,
-  className = "",
-  ariaLabel,
-}: {
+interface DropdownOption {
   value: string;
-  onChange: (value: string) => void;
-  options: { value: string; label: string }[];
-  placeholder?: string;
-  className?: string;
-  ariaLabel?: string;
-}) {
-  return (
-    <select
-      className={`select${className ? ` ${className}` : ""}`}
-      value={value}
-      onChange={(e) => onChange(e.target.value)}
-      aria-label={ariaLabel ?? placeholder}
-    >
-      {placeholder && !options.some((o) => o.value === "") && (
-        <option value="" disabled>
-          {placeholder}
-        </option>
-      )}
-      {options.map((opt) => (
-        <option key={opt.value} value={opt.value}>
-          {opt.label}
-        </option>
-      ))}
-    </select>
-  );
+  label: string;
 }
 
-export function ComboboxField({
+function DropdownField({
   value,
   onChange,
   options,
   placeholder = "Select…",
   className = "",
   ariaLabel,
+  searchable = false,
 }: {
   value: string;
   onChange: (value: string) => void;
-  options: { value: string; label: string }[];
+  options: DropdownOption[];
   placeholder?: string;
   className?: string;
   ariaLabel?: string;
+  searchable?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
+  const [activeIdx, setActiveIdx] = useState(0);
+  const [pos, setPos] = useState<{
+    left: number;
+    top?: number;
+    bottom?: number;
+    minWidth: number;
+    maxWidth: number;
+    listMaxHeight: number;
+    openUp: boolean;
+  } | null>(null);
+
   const wrapRef = useRef<HTMLDivElement | null>(null);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const menuRef = useRef<HTMLDivElement | null>(null);
   const searchRef = useRef<HTMLInputElement | null>(null);
 
   const selected = options.find((o) => o.value === value);
   const filtered = useMemo(() => {
+    if (!searchable) return options;
     const q = query.trim().toLowerCase();
     if (!q) return options;
     return options.filter(
       (o) => o.label.toLowerCase().includes(q) || o.value.toLowerCase().includes(q),
     );
-  }, [options, query]);
+  }, [options, query, searchable]);
+
+  const computePos = useCallback(() => {
+    const el = triggerRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const spaceBelow = vh - rect.bottom - 10;
+    const spaceAbove = rect.top - 10;
+    const openUp = spaceBelow < 210 && spaceAbove > spaceBelow;
+    const avail = Math.max(130, Math.min(280, openUp ? spaceAbove : spaceBelow));
+    const maxWidth = Math.min(360, vw - 16);
+    const minWidth = Math.min(Math.max(rect.width, searchable ? 220 : 168), maxWidth);
+    const left = Math.max(8, Math.min(rect.left, vw - minWidth - 8));
+    setPos({
+      left,
+      ...(openUp ? { bottom: vh - rect.top + 5 } : { top: rect.bottom + 5 }),
+      minWidth,
+      maxWidth,
+      listMaxHeight: Math.max(100, avail - (searchable ? 42 : 8)),
+      openUp,
+    });
+  }, [searchable]);
 
   useEffect(() => {
     if (!open) return;
-    setTimeout(() => searchRef.current?.focus(), 10);
-    const onDocClick = (e: MouseEvent) => {
-      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) {
-        setOpen(false);
-      }
+    computePos();
+    const selIdx = filtered.findIndex((o) => o.value === value);
+    setActiveIdx(selIdx >= 0 ? selIdx : 0);
+    if (searchable) setTimeout(() => searchRef.current?.focus(), 10);
+
+    const onDocDown = (e: MouseEvent) => {
+      const target = e.target as Node;
+      if (wrapRef.current?.contains(target) || menuRef.current?.contains(target)) return;
+      setOpen(false);
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        setOpen(false);
+        triggerRef.current?.focus();
+      }
     };
-    document.addEventListener("mousedown", onDocClick);
-    document.addEventListener("keydown", onKey);
+    const onScroll = (e: Event) => {
+      if (menuRef.current && e.target instanceof Node && menuRef.current.contains(e.target)) return;
+      computePos();
+    };
+    document.addEventListener("mousedown", onDocDown);
+    window.addEventListener("keydown", onKey, true);
+    window.addEventListener("resize", computePos);
+    window.addEventListener("scroll", onScroll, true);
     return () => {
-      document.removeEventListener("mousedown", onDocClick);
-      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("mousedown", onDocDown);
+      window.removeEventListener("keydown", onKey, true);
+      window.removeEventListener("resize", computePos);
+      window.removeEventListener("scroll", onScroll, true);
     };
-  }, [open]);
+  }, [open, computePos, searchable]);
+
+  const handleMenuKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      setActiveIdx((i) => Math.min(filtered.length - 1, i + 1));
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      setActiveIdx((i) => Math.max(0, i - 1));
+    } else if (e.key === "Enter" && filtered[activeIdx]) {
+      e.preventDefault();
+      onChange(filtered[activeIdx].value);
+      setOpen(false);
+      triggerRef.current?.focus();
+    }
+  };
 
   return (
-    <div ref={wrapRef} className={`combobox-wrap${className ? ` ${className}` : ""}`}>
+    <div ref={wrapRef} className="combobox-wrap">
       <button
+        ref={triggerRef}
         type="button"
-        className="combobox-trigger"
+        className={`combobox-trigger${open ? " is-open" : ""}${className ? ` ${className}` : ""}`}
         aria-label={ariaLabel ?? placeholder}
+        aria-haspopup="listbox"
         aria-expanded={open}
         onClick={() => {
           setQuery("");
           setOpen((v) => !v);
         }}
+        onKeyDown={(e) => {
+          if (!open && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
+            e.preventDefault();
+            setQuery("");
+            setOpen(true);
+          } else if (open) {
+            handleMenuKeyDown(e);
+          }
+        }}
       >
         <span className={`combobox-val${selected ? "" : " is-placeholder"}`}>
           {selected ? selected.label : value || placeholder}
         </span>
-        <Icon name="caretDown" size={12} className="combobox-caret" />
+        <Icon name="caretDown" size={11} className={`combobox-caret${open ? " is-open" : ""}`} />
       </button>
-      {open && (
-        <div className="combobox-menu" role="listbox">
-          <div className="combobox-search-wrap">
-            <Icon name="search" size={13} className="combobox-search-icon" />
-            <input
-              ref={searchRef}
-              type="text"
-              className="combobox-search"
-              placeholder="Search…"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-            />
-          </div>
-          <div className="combobox-options">
-            {filtered.length === 0 ? (
-              <div className="combobox-empty">No matches</div>
-            ) : (
-              filtered.map((opt) => (
-                <button
-                  key={opt.value}
-                  type="button"
-                  role="option"
-                  aria-selected={opt.value === value}
-                  className={`combobox-opt${opt.value === value ? " is-selected" : ""}`}
-                  onClick={() => {
-                    onChange(opt.value);
-                    setOpen(false);
+
+      {open &&
+        pos &&
+        createPortal(
+          <div
+            ref={menuRef}
+            className={`combobox-menu${pos.openUp ? " is-up" : ""}`}
+            role="listbox"
+            aria-label={ariaLabel ?? placeholder}
+            style={{
+              position: "fixed",
+              left: pos.left,
+              top: pos.top,
+              bottom: pos.bottom,
+              minWidth: pos.minWidth,
+              maxWidth: pos.maxWidth,
+              zIndex: 450,
+            }}
+            onKeyDown={handleMenuKeyDown}
+          >
+            {searchable && (
+              <div className="combobox-search-wrap">
+                <Icon name="search" size={13} className="combobox-search-icon" />
+                <input
+                  ref={searchRef}
+                  type="text"
+                  className="combobox-search"
+                  placeholder="Search…"
+                  value={query}
+                  onChange={(e) => {
+                    setQuery(e.target.value);
+                    setActiveIdx(0);
                   }}
-                >
-                  <span className="combobox-opt-lbl">{opt.label}</span>
-                  {opt.value === value && <Icon name="check" size={12} weight="bold" />}
-                </button>
-              ))
+                />
+              </div>
             )}
-          </div>
-        </div>
-      )}
+            <ScrollArea className="combobox-options" style={{ maxHeight: pos.listMaxHeight }}>
+              {filtered.length === 0 ? (
+                <div className="combobox-empty">No matches</div>
+              ) : (
+                filtered.map((opt, idx) => {
+                  const isSel = opt.value === value;
+                  const isHi = idx === activeIdx;
+                  return (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      role="option"
+                      aria-selected={isSel}
+                      className={`combobox-opt${isSel ? " is-selected" : ""}${isHi ? " is-highlighted" : ""}`}
+                      onMouseEnter={() => setActiveIdx(idx)}
+                      onClick={() => {
+                        onChange(opt.value);
+                        setOpen(false);
+                        triggerRef.current?.focus();
+                      }}
+                    >
+                      <span className="combobox-opt-lbl">{opt.label}</span>
+                      {isSel && <Icon name="check" size={12} weight="bold" className="combobox-check" />}
+                    </button>
+                  );
+                })
+              )}
+            </ScrollArea>
+          </div>,
+          document.body,
+        )}
     </div>
   );
+}
+
+export function SelectField(props: {
+  value: string;
+  onChange: (value: string) => void;
+  options: DropdownOption[];
+  placeholder?: string;
+  className?: string;
+  ariaLabel?: string;
+}) {
+  return <DropdownField {...props} searchable={false} />;
+}
+
+export function ComboboxField(props: {
+  value: string;
+  onChange: (value: string) => void;
+  options: DropdownOption[];
+  placeholder?: string;
+  className?: string;
+  ariaLabel?: string;
+}) {
+  return <DropdownField {...props} searchable />;
 }
 
 export function DateField({
@@ -959,22 +1063,35 @@ export function useRightRail() {
 export function PageShell({
   children,
   rail,
+  fullHeight = false,
 }: {
   children: ReactNode;
   rail?: ReactNode;
+  /** Fills the viewport and lets the page own its scrolling, e.g. a docked composer. */
+  fullHeight?: boolean;
 }) {
   const { collapsed } = useRightRail();
   return (
     <div className="workspace-split">
-      <ScrollArea className="workspace-scroll">
-        <div className="workspace-main">{children}</div>
-      </ScrollArea>
-      {rail && !collapsed && (
-        <ScrollArea className="right-rail-scroll">
-          <aside className="right-rail" aria-label="Inspector">
-            {rail}
-          </aside>
+      {fullHeight ? (
+        <div className="workspace-main workspace-main--fixed">{children}</div>
+      ) : (
+        <ScrollArea className="workspace-scroll">
+          <div className="workspace-main">{children}</div>
         </ScrollArea>
+      )}
+      {rail && (
+        <div
+          className={`right-rail-wrap${collapsed ? " is-collapsed" : ""}`}
+          aria-hidden={collapsed || undefined}
+          inert={collapsed}
+        >
+          <ScrollArea className="right-rail-scroll">
+            <aside className="right-rail" aria-label="Inspector">
+              {rail}
+            </aside>
+          </ScrollArea>
+        </div>
       )}
     </div>
   );
@@ -1021,8 +1138,7 @@ const TITLES: Record<string, string> = {
   "/first-run": "First run",
 };
 
-function elapsed(startUtc: string) {
-  const ms = Date.now() - new Date(startUtc).getTime();
+function formatDurationMs(ms: number) {
   const s = Math.max(0, Math.floor(ms / 1000));
   return `${String(Math.floor(s / 3600)).padStart(2, "0")}:${String(Math.floor((s % 3600) / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
 }
@@ -1030,16 +1146,34 @@ function elapsed(startUtc: string) {
 export function useRunning() {
   const { data: entries = [] } = useTimeEntries();
   const { data: tasks = [] } = useTasks();
+  const session = useTimerSession();
   const running = entries.find((e) => e.end_utc == null);
+  const paused = !running && session?.paused ? session : null;
+  const activeTaskId = running ? Number(running.task_id) : paused ? paused.taskId : null;
+  const task =
+    activeTaskId != null ? tasks.find((t) => Number(t.id) === activeTaskId) : undefined;
+  const isPaused = Boolean(paused && task && task.status !== "done");
+  const elapsedMs = running
+    ? (session && !session.paused && session.taskId === Number(running.task_id)
+        ? session.accumulatedMs
+        : 0) + Math.max(0, Date.now() - new Date(String(running.start_utc)).getTime())
+    : isPaused
+      ? paused!.accumulatedMs
+      : 0;
+
   return {
     running,
-    task: running ? tasks.find((t) => Number(t.id) === Number(running.task_id)) : undefined,
+    pausedTaskId: isPaused ? paused!.taskId : null,
+    activeTaskId: running ? Number(running.task_id) : isPaused ? paused!.taskId : null,
+    isPaused,
+    elapsedMs,
+    task,
   };
 }
 
 function DynamicIslandTimer() {
-  const { running, task } = useRunning();
-  const { stop } = useTimer();
+  const { running, pausedTaskId, isPaused, elapsedMs, task } = useRunning();
+  const { start, pause, stop } = useTimer();
   const navigate = useNavigate();
   const [, setNow] = useState(Date.now());
 
@@ -1049,24 +1183,50 @@ function DynamicIslandTimer() {
     return () => clearInterval(t);
   }, [running]);
 
-  if (!running) return null;
+  if (!running && !isPaused) return null;
 
   return (
-    <div className="dynamic-island" role="status" aria-live="polite" data-tauri-drag-region="false">
+    <div
+      className={`dynamic-island${isPaused ? " is-paused" : ""}`}
+      role="status"
+      aria-live="polite"
+      data-tauri-drag-region="false"
+    >
       <button
         type="button"
         className="dynamic-island-main"
         onClick={() => navigate({ to: "/today" })}
-        title={task ? String(task.title) : "Focus timer running"}
+        title={task ? String(task.title) : isPaused ? "Focus timer paused" : "Focus timer running"}
       >
         <span className="island-pulse" aria-hidden="true">
-          <span className="island-pulse-halo" />
-          <span className="island-pulse-core" />
+          {!isPaused && <span className="island-pulse-halo" />}
+          <span className={`island-pulse-core${isPaused ? " is-paused" : ""}`} />
         </span>
         <span className="island-task">{task ? String(task.title) : "Focus timer"}</span>
         <span className="island-sep" aria-hidden="true" />
-        <span className="island-time num">{elapsed(String(running.start_utc))}</span>
+        <span className="island-time num">{formatDurationMs(elapsedMs)}</span>
       </button>
+      {isPaused && pausedTaskId != null ? (
+        <button
+          type="button"
+          className="island-ctrl is-resume"
+          onClick={() => start.mutate(pausedTaskId)}
+          aria-label="Resume timer"
+          title="Resume timer"
+        >
+          <Icon name="play" size={10} weight="fill" style={{ marginLeft: 1 }} />
+        </button>
+      ) : (
+        <button
+          type="button"
+          className="island-ctrl"
+          onClick={() => pause.mutate()}
+          aria-label="Pause timer"
+          title="Pause timer"
+        >
+          <Icon name="pause" size={10} weight="fill" />
+        </button>
+      )}
       <button
         type="button"
         className="island-stop"
@@ -1074,7 +1234,7 @@ function DynamicIslandTimer() {
         aria-label="Stop timer"
         title="Stop timer"
       >
-        <Icon name="square" size={9} weight="fill" />
+        <Icon name="square" size={8} weight="fill" />
       </button>
     </div>
   );
@@ -1083,6 +1243,7 @@ function DynamicIslandTimer() {
 function WindowControls() {
   const [maximized, setMaximized] = useState(false);
   const tauri = isTauriRuntime();
+  const isWindows = typeof navigator !== "undefined" && /Win/i.test(navigator.userAgent);
 
   useEffect(() => {
     if (!tauri) return;
@@ -1113,38 +1274,62 @@ function WindowControls() {
   };
 
   return (
-    <>
-      <span className="tb-divider" aria-hidden="true" />
-      <div className="win-controls" data-tauri-drag-region="false">
-        <button
-          type="button"
-          className="win-btn"
-          aria-label="Minimize"
-          title="Minimize"
-          onClick={() => act((w) => w.minimize())}
-        >
-          <Icon name="minus" size={12} />
-        </button>
-        <button
-          type="button"
-          className="win-btn"
-          aria-label={maximized ? "Restore" : "Maximize"}
-          title={maximized ? "Restore" : "Maximize"}
-          onClick={() => act((w) => w.toggleMaximize())}
-        >
-          <Icon name={maximized ? "restore" : "maximize"} size={11} />
-        </button>
-        <button
-          type="button"
-          className="win-btn is-close"
-          aria-label="Close"
-          title="Close"
-          onClick={() => act((w) => w.close())}
-        >
-          <Icon name="x" size={12} />
-        </button>
-      </div>
-    </>
+    <div
+      className="win-controls"
+      data-tauri-drag-region="false"
+      onDoubleClick={(e) => e.stopPropagation()}
+    >
+      <button
+        type="button"
+        className="win-btn"
+        aria-label="Minimize"
+        title="Minimize"
+        onClick={() => act((w) => w.minimize())}
+      >
+        {isWindows ? (
+          <span className="win-glyph" aria-hidden="true">{"\uE921"}</span>
+        ) : (
+          <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
+            <line x1="0" y1="5" x2="10" y2="5" stroke="currentColor" strokeWidth="1" />
+          </svg>
+        )}
+      </button>
+      <button
+        type="button"
+        className="win-btn"
+        aria-label={maximized ? "Restore" : "Maximize"}
+        title={maximized ? "Restore" : "Maximize"}
+        onClick={() => act((w) => w.toggleMaximize())}
+      >
+        {isWindows ? (
+          <span className="win-glyph" aria-hidden="true">{maximized ? "\uE923" : "\uE922"}</span>
+        ) : maximized ? (
+          <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
+            <rect x="0.5" y="2.5" width="7" height="7" rx="1.2" fill="none" stroke="currentColor" strokeWidth="1" />
+            <path d="M2.5 2.5V1.7A1.2 1.2 0 0 1 3.7 0.5H8.3A1.2 1.2 0 0 1 9.5 1.7V6.3A1.2 1.2 0 0 1 8.3 7.5H7.5" fill="none" stroke="currentColor" strokeWidth="1" />
+          </svg>
+        ) : (
+          <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
+            <rect x="0.5" y="0.5" width="9" height="9" rx="1.5" fill="none" stroke="currentColor" strokeWidth="1" />
+          </svg>
+        )}
+      </button>
+      <button
+        type="button"
+        className="win-btn is-close"
+        aria-label="Close"
+        title="Close"
+        onClick={() => act((w) => w.close())}
+      >
+        {isWindows ? (
+          <span className="win-glyph" aria-hidden="true">{"\uE8BB"}</span>
+        ) : (
+          <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
+            <path d="M1 1L9 9M9 1L1 9" stroke="currentColor" strokeWidth="1.05" strokeLinecap="round" />
+          </svg>
+        )}
+      </button>
+    </div>
   );
 }
 
@@ -1240,6 +1425,7 @@ export function Layout() {
               type="button"
               className="tb-brand"
               data-tauri-drag-region="false"
+              onDoubleClick={(e) => e.stopPropagation()}
               onClick={() => navigate({ to: "/today" })}
               title="TNM — The New Me"
             >
@@ -1251,6 +1437,7 @@ export function Layout() {
               type="button"
               className={`tb-icon-btn${!sidebarCollapsed ? " is-active" : ""}`}
               data-tauri-drag-region="false"
+              onDoubleClick={(e) => e.stopPropagation()}
               aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
               title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
               onClick={() => setSidebarCollapsed((c) => !c)}
@@ -1267,7 +1454,11 @@ export function Layout() {
           </div>
 
           <div className="tb-right" data-tauri-drag-region>
-            <div data-tauri-drag-region="false" style={{ display: "flex", alignItems: "center", gap: 6 }}>
+            <div
+              className="tb-actions"
+              data-tauri-drag-region="false"
+              onDoubleClick={(e) => e.stopPropagation()}
+            >
               <Popover
                 open={notifOpen}
                 onOpenChange={setNotifOpen}
@@ -1423,22 +1614,27 @@ export function Layout() {
               >
                 <Icon name="panelLeft" size={15} style={{ transform: "scaleX(-1)" }} />
               </button>
-              <WindowControls />
             </div>
+            <WindowControls />
           </div>
         </header>
 
         <div className="app-body">
-          {!sidebarCollapsed && (
-            <aside className="sidebar" aria-label="Main navigation">
+          <aside
+            className={`sidebar${sidebarCollapsed ? " is-collapsed" : ""}`}
+            aria-label="Main navigation"
+            aria-hidden={sidebarCollapsed || undefined}
+            inert={sidebarCollapsed}
+          >
+            <div className="sidebar-inner">
               <nav className="sidebar-nav">
                 {NAV.map((item) => navItem(item.to, item.label, item.icon))}
               </nav>
               <div className="sidebar-footer">
                 {navItem("/settings", "Settings", "settings")}
               </div>
-            </aside>
-          )}
+            </div>
+          </aside>
           <main className="main-host">
             <Outlet />
           </main>
@@ -1480,14 +1676,23 @@ export function TaskRow({
   entries: Row[];
   onEdit?: (task: Row) => void;
 }) {
-  const { start, stop } = useTimer();
+  const { start, pause, stop } = useTimer();
   const mut = useTaskMut();
   const { toast } = useToast();
-  const { running } = useRunning();
+  const { running, pausedTaskId, elapsedMs } = useRunning();
   const goal = goals.find((g) => Number(g.id) === Number(task.goal_id));
   const theme = themes.find((th) => Number(th.id) === Number(task.theme_id));
   const mins = taskMinutes(Number(task.id), entries);
   const isRunning = Boolean(running && Number(running.task_id) === Number(task.id));
+  const isPaused = !isRunning && pausedTaskId === Number(task.id);
+  const [, setTick] = useState(0);
+
+  useEffect(() => {
+    if (!isRunning) return;
+    const t = setInterval(() => setTick((n) => n + 1), 1000);
+    return () => clearInterval(t);
+  }, [isRunning]);
+
   const done = task.status === "done";
   const today = todayLocal();
   const overdue = !done && String(task.planned_date) < today;
@@ -1496,6 +1701,7 @@ export function TaskRow({
   const hasNotes = Boolean(task.notes && String(task.notes).trim());
 
   const toggleDone = () => {
+    if (!done && (isRunning || isPaused)) stop.mutate();
     mut.update.mutate({
       id: Number(task.id),
       row: { status: done ? "planned" : "done" },
@@ -1556,22 +1762,79 @@ export function TaskRow({
         </Button>
       )}
       {!done && (
-        <button
-          type="button"
-          className={`row-play${isRunning ? " is-running" : ""}`}
-          aria-label={isRunning ? "Stop timer" : "Start timer"}
-          title={isRunning ? "Stop timer" : "Start timer"}
-          onClick={(e) => {
-            e.stopPropagation();
-            if (isRunning) stop.mutate();
-            else start.mutate(Number(task.id));
-          }}
-        >
-          <Icon name={isRunning ? "square" : "play"} size={isRunning ? 11 : 13} weight={isRunning ? "fill" : "regular"} />
-        </button>
+        <div className="row-timer-controls">
+          {isRunning ? (
+            <>
+              <button
+                type="button"
+                className="row-play is-running"
+                aria-label="Pause timer"
+                title="Pause timer"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  pause.mutate();
+                }}
+              >
+                <Icon name="pause" size={12} weight="fill" />
+              </button>
+              <button
+                type="button"
+                className="row-play is-stop"
+                aria-label="Stop timer"
+                title="Stop timer"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  stop.mutate();
+                }}
+              >
+                <Icon name="square" size={11} weight="fill" />
+              </button>
+            </>
+          ) : isPaused ? (
+            <>
+              <button
+                type="button"
+                className="row-play is-paused"
+                aria-label="Resume timer"
+                title="Resume timer"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  start.mutate(Number(task.id));
+                }}
+              >
+                <Icon name="play" size={12} weight="fill" />
+              </button>
+              <button
+                type="button"
+                className="row-play is-stop"
+                aria-label="Stop timer"
+                title="Stop timer"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  stop.mutate();
+                }}
+              >
+                <Icon name="square" size={11} weight="fill" />
+              </button>
+            </>
+          ) : (
+            <button
+              type="button"
+              className="row-play"
+              aria-label="Start timer"
+              title="Start timer"
+              onClick={(e) => {
+                e.stopPropagation();
+                start.mutate(Number(task.id));
+              }}
+            >
+              <Icon name="play" size={13} />
+            </button>
+          )}
+        </div>
       )}
-      <span className={`item-figure num${isRunning ? " is-running" : ""}`}>
-        {isRunning ? elapsed(String(running!.start_utc)) : mins > 0 ? fmtHours(mins) : "—"}
+      <span className={`item-figure num${isRunning ? " is-running" : isPaused ? " is-paused" : ""}`}>
+        {isRunning || isPaused ? formatDurationMs(elapsedMs) : mins > 0 ? fmtHours(mins) : "—"}
       </span>
     </div>
   );
@@ -1650,49 +1913,57 @@ export function QuickTask({
 
   return (
     <form className={compact ? "quick-bar is-compact" : "quick-bar"} onSubmit={handleSubmit}>
-      <Icon name="plus" size={15} className="quick-bar-icon" />
-      <input
-        ref={inputRef}
-        type="text"
-        className="quick-bar-input"
-        placeholder={
-          themes.length === 0
-            ? "Create a theme on Goals first…"
-            : "Add a task for today and press Enter…"
-        }
-        value={title}
-        onChange={(e) => setTitle(e.target.value)}
-        disabled={themes.length === 0}
-      />
-      <SelectField
-        className="quick-bar-select"
-        value={themeId}
-        onChange={setThemeId}
-        placeholder="Theme"
-        ariaLabel="Theme"
-        options={themes.map((t) => ({ value: String(t.id), label: String(t.name) }))}
-      />
-      {!defaultGoalId && (
-        <SelectField
-          className="quick-bar-select"
-          value={goalId}
-          onChange={handleGoalChange}
-          placeholder="No goal"
-          ariaLabel="Goal"
-          options={[
-            { value: "", label: "No goal" },
-            ...activeGoals.map((g) => ({ value: String(g.id), label: String(g.title) })),
-          ]}
+      <div className="quick-bar-input-row">
+        <Icon name="plus" size={15} className="quick-bar-icon" />
+        <input
+          ref={inputRef}
+          type="text"
+          className="quick-bar-input"
+          placeholder={
+            themes.length === 0
+              ? "Create a theme on Goals first…"
+              : compact
+                ? "Add a task for today…"
+                : "Add a task for today and press Enter…"
+          }
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          disabled={themes.length === 0}
         />
-      )}
-      <Button
-        variant="primary"
-        size="sm"
-        type="submit"
-        disabled={!title.trim() || themes.length === 0 || taskMut.insert.isPending}
-      >
-        Add
-      </Button>
+      </div>
+      <div className="quick-bar-controls">
+        <div className="quick-bar-select-group">
+          <SelectField
+            className="quick-bar-select"
+            value={themeId}
+            onChange={setThemeId}
+            placeholder="Theme"
+            ariaLabel="Theme"
+            options={themes.map((t) => ({ value: String(t.id), label: String(t.name) }))}
+          />
+          {!defaultGoalId && (
+            <SelectField
+              className="quick-bar-select"
+              value={goalId}
+              onChange={handleGoalChange}
+              placeholder="No goal"
+              ariaLabel="Goal"
+              options={[
+                { value: "", label: "No goal" },
+                ...activeGoals.map((g) => ({ value: String(g.id), label: String(g.title) })),
+              ]}
+            />
+          )}
+        </div>
+        <Button
+          variant="primary"
+          size="sm"
+          type="submit"
+          disabled={!title.trim() || themes.length === 0 || taskMut.insert.isPending}
+        >
+          Add
+        </Button>
+      </div>
     </form>
   );
 }

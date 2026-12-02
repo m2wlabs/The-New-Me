@@ -3,6 +3,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import * as api from "../lib/api";
 import type { AiProviderConfig, AiSuggestedAction, AiVoiceConfig } from "../lib/api";
+import { newAiSessionId, readAiSession, writeAiSession } from "../lib/aiSession";
 import { parseStructuredOutput } from "../lib/aiParser";
 import { isProviderReady, streamPlannerChat } from "../lib/aiEngine";
 import {
@@ -86,6 +87,17 @@ function greetingByTime() {
   return "Good evening";
 }
 
+type ChatSession = { id: string; title: string; lastAt: string; count: number };
+
+function sessionWhen(iso: string) {
+  if (!iso) return "";
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+  return date.toDateString() === new Date().toDateString()
+    ? date.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })
+    : date.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}
+
 function ActionBadge({ type }: { type: AiSuggestedAction["type"] }) {
   switch (type) {
     case "create_task":
@@ -127,9 +139,11 @@ function CodeBlock({ lang, code }: { lang: string; code: string }) {
           <span>{copied ? "Copied" : "Copy"}</span>
         </button>
       </div>
-      <pre>
-        <code>{code}</code>
-      </pre>
+      <ScrollArea className="ai-code-scroll" horizontal>
+        <pre>
+          <code>{code}</code>
+        </pre>
+      </ScrollArea>
     </div>
   );
 }
@@ -384,6 +398,7 @@ export function AiPage() {
   const [listening, setListening] = useState(false);
   const [transcribing, setTranscribing] = useState(false);
   const [interim, setInterim] = useState("");
+  const [sessionId, setSessionId] = useState<string>(() => readAiSession());
 
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const abortRef = useRef<AbortController | null>(null);
@@ -410,9 +425,31 @@ export function AiPage() {
   }, []);
 
   const sessionMsgs = useMemo(
-    () => messages.filter((m) => String(m.session_id || "default") === "default"),
-    [messages],
+    () => messages.filter((m) => String(m.session_id || "default") === sessionId),
+    [messages, sessionId],
   );
+
+  const sessions = useMemo(() => {
+    const byId = new Map<string, ChatSession>();
+    for (const m of messages) {
+      const id = String(m.session_id || "default");
+      const at = String(m.created_at ?? "");
+      let entry = byId.get(id);
+      if (!entry) {
+        entry = { id, title: "New chat", lastAt: at, count: 0 };
+        byId.set(id, entry);
+      }
+      entry.count += 1;
+      if (at > entry.lastAt) entry.lastAt = at;
+      if (entry.title === "New chat" && String(m.role) === "user") {
+        const text = String(m.content ?? "").replace(/\s+/g, " ").trim();
+        if (text) entry.title = text.length > 46 ? `${text.slice(0, 46)}…` : text;
+      }
+    }
+    return [...byId.values()].sort((a, b) =>
+      a.lastAt < b.lastAt ? 1 : a.lastAt > b.lastAt ? -1 : 0,
+    );
+  }, [messages]);
 
   const today = api.todayLocal();
   const todayOpen = tasks.filter((t) => t.status !== "done" && String(t.planned_date) === today).length;
@@ -469,7 +506,7 @@ export function AiPage() {
     try {
       const result = await streamPlannerChat({
         prompt: promptText,
-        sessionId: "default",
+        sessionId,
         provider: activeProvider,
         history,
         signal: controller.signal,
@@ -557,15 +594,52 @@ export function AiPage() {
     });
   };
 
-  const clearHistory = async () => {
-    if (sending) abortRef.current?.abort();
+  const resetChatView = () => {
     stopSpeaking();
-    await api.clearAiMessages("default");
-    await qc.invalidateQueries({ queryKey: ["ai_messages"] });
     setAppliedKeys({});
     setError("");
     setLastFailedPrompt(null);
+    setPendingUserPrompt(null);
+    setStreamText("");
+    setInterim("");
+    setCopiedMsgId(null);
+  };
+
+  const startNewChat = () => {
+    if (!sending && sessionMsgs.length === 0) {
+      textareaRef.current?.focus();
+      return;
+    }
+    if (sending) abortRef.current?.abort();
+    const id = newAiSessionId();
+    writeAiSession(id);
+    setSessionId(id);
+    resetChatView();
+    textareaRef.current?.focus();
     toast({ type: "success", title: "Started a new conversation" });
+  };
+
+  const openSession = (id: string) => {
+    if (id === sessionId) return;
+    if (sending) abortRef.current?.abort();
+    writeAiSession(id);
+    setSessionId(id);
+    resetChatView();
+  };
+
+  const deleteSession = async (id: string) => {
+    const deletingActive = id === sessionId;
+    if (deletingActive && sending) abortRef.current?.abort();
+    await api.clearAiMessages(id);
+    await qc.invalidateQueries({ queryKey: ["ai_messages"] });
+    if (deletingActive) {
+      const next = sessions.find((s) => s.id !== id);
+      const nextId = next?.id ?? newAiSessionId();
+      writeAiSession(nextId);
+      setSessionId(nextId);
+      resetChatView();
+    }
+    toast({ type: "success", title: "Chat deleted" });
   };
 
   const copyReply = async (key: string, text: string) => {
@@ -609,6 +683,46 @@ export function AiPage() {
   const rail = (
     <>
       <RailHeader title="COACH CONTEXT" />
+
+      <div className="rail-section">
+        <div className="rail-section-head">
+          <span className="eyebrow">CHAT HISTORY</span>
+          <button type="button" className="rail-link is-accent" onClick={startNewChat}>
+            <Icon name="plus" size={11} /> New
+          </button>
+        </div>
+        {sessions.length === 0 ? (
+          <span className="field-hint">Your saved chats will appear here.</span>
+        ) : (
+          <div className="ai-history-list">
+            {sessions.map((s) => (
+              <div key={s.id} className={`ai-history-item${s.id === sessionId ? " is-active" : ""}`}>
+                <button
+                  type="button"
+                  className="ai-history-main"
+                  onClick={() => openSession(s.id)}
+                  title={s.title}
+                >
+                  <span className="ai-history-title">{s.title}</span>
+                  <span className="ai-history-meta">
+                    {s.count} {s.count === 1 ? "message" : "messages"}
+                    {sessionWhen(s.lastAt) ? ` · ${sessionWhen(s.lastAt)}` : ""}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  className="ai-history-del"
+                  aria-label={`Delete chat: ${s.title}`}
+                  title="Delete chat"
+                  onClick={() => void deleteSession(s.id)}
+                >
+                  <Icon name="trash" size={12} />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
 
       <div className="rail-section">
         <div className="field-hint">Injected live from local SQLite:</div>
@@ -690,7 +804,7 @@ export function AiPage() {
   );
 
   return (
-    <PageShell rail={rail}>
+    <PageShell rail={rail} fullHeight>
       <div className="ai-page-shell">
         <header className="ai-coach-head">
           <div className="ai-coach-head-left">
@@ -742,13 +856,14 @@ export function AiPage() {
             </Popover>
 
             {sessionMsgs.length > 0 && (
-              <Button size="sm" variant="secondary" onClick={clearHistory}>
+              <Button size="sm" variant="secondary" onClick={startNewChat}>
                 <Icon name="plus" size={13} /> New chat
               </Button>
             )}
           </div>
         </header>
 
+        <ScrollArea className="ai-thread-scroll">
         {sessionMsgs.length === 0 && !pendingUserPrompt ? (
           <div className="ai-empty-hero">
             <h2>{greetingByTime()}. What should we focus on?</h2>
@@ -961,6 +1076,7 @@ export function AiPage() {
             }
           />
         )}
+        </ScrollArea>
 
         <div className="ai-composer-dock">
           <form
@@ -975,18 +1091,16 @@ export function AiPage() {
                 <Icon name="sparkles" size={14} weight="fill" className="ai-island-sparkle" />
                 <span className="ai-comp-title">TNM AI</span>
                 {enabledProviders.length > 0 && (
-                  <select
-                    aria-label="Provider"
+                  <SelectField
+                    ariaLabel="Provider"
                     className="ai-comp-model"
                     value={activeProvider?.id ?? ""}
-                    onChange={(e) => setProvider(e.target.value)}
-                  >
-                    {enabledProviders.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.name}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={setProvider}
+                    options={enabledProviders.map((p) => ({
+                      value: p.id,
+                      label: p.name,
+                    }))}
+                  />
                 )}
               </div>
               {activeProvider && (

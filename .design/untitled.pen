@@ -1,0 +1,25 @@
+{
+  "version": "2.26",
+  "children": [
+    {
+      "type": "page",
+      "id": "page",
+      "name": "Page 1",
+      "children": [
+        {
+          "type": "frame",
+          "id": "M4SdO",
+          "x": -324,
+          "y": -171,
+          "name": "Frame 1",
+          "clip": true,
+          "width": 176,
+          "height": 91,
+          "fill": "#FFFFFF",
+          "layout": "none"
+        }
+      ]
+    }
+  ],
+  "fileToken": "90414e6d-98a6-4755-8629-bd90a3823005"
+}
