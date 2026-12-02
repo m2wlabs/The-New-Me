@@ -1,91 +1,208 @@
-# My Planner
+<div align="center">
 
-Local-first desktop planner for tasks, goals, routines, time tracking, money tracking and an AI coach that runs on the provider you choose.
+# The New Me
 
-Tauri 2 shell · React 19 + TypeScript + Vite · TanStack Router / Query · SQLite in Rust · Halo UI (`@halo-ds/react`) · Vercel AI SDK (Anthropic, OpenAI, Google Gemini, any OpenAI-compatible endpoint).
+**Turn the life you want into the work you do today.**
 
-## Run
+A local-first desktop planner for goals, daily execution, habits, time, money, and AI coaching.
+
+[![Tauri](https://img.shields.io/badge/Tauri-2-24C8DB?logo=tauri&logoColor=white)](https://tauri.app)
+[![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=111111)](https://react.dev)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org)
+[![SQLite](https://img.shields.io/badge/SQLite-local--first-003B57?logo=sqlite&logoColor=white)](https://www.sqlite.org)
+[![AI SDK](https://img.shields.io/badge/Vercel_AI_SDK-multi--provider-000000)](https://sdk.vercel.ai)
+
+</div>
+
+![The New Me — Today dashboard](docs/screenshots/today.png)
+
+The New Me is a **life-change system**, not another task list. It connects the life you are working toward with the next deliberate action: goals become scheduled work, daily non-negotiables become streaks, tracked time and spending show what is actually happening, and an AI coach helps you adjust without losing momentum.
+
+Everything is stored locally. There is no account to create and no cloud workspace to sync. You choose which AI provider to connect, and only the requests you send leave your machine.
+
+---
+
+## Why The New Me
+
+Most planners help you collect tasks. The New Me helps you **become consistent**.
+
+- **Long-term direction, daily execution.** Goals have horizons and deadlines; tasks belong to today.
+- **Consistency you can see.** A 52-week routines heatmap, current and best streaks, and 30-day completion make showing up measurable.
+- **A complete picture.** Tasks, time entries, money, habits, and weekly reports live in one workspace instead of five disconnected apps.
+- **A coach with context.** The AI reads the same goals, tasks, routines, time, and spending you do — then proposes concrete changes as one-click cards.
+- **Private by default.** Your planner database stays on your computer, and API keys are encrypted separately from your data.
+
+## Features
+
+### Plan from the life you want
+
+Set goals across a month, week, or year, attach them to themes, and break them into tasks. Today shows what matters now, flags overdue work, and lets you reschedule in one click. Tomorrow, week, month, and year views keep the longer arc visible.
+
+### Build daily non-negotiables
+
+Routines are the habits that compound. The New Me gives them a dedicated home:
+
+- 52-week GitHub-style heatmap with month labels and five intensity levels
+- Monthly calendar view and per-habit history
+- Current streak, best streak, and 30-day consistency
+- Retroactive check-ins for any past day
+- Voice notes attached to calendar days
+- Add, edit, reorder, archive, and permanently delete habits
+
+### Track time without friction
+
+Start a timer directly from a task. Entries roll into today's overview and weekly reports, so you can see the difference between a busy day and a day that moved the right work forward.
+
+### Understand your money
+
+A simple ledger for income and spending, linked to goals and tasks where useful. Reports combine cashflow, completion, and routine consistency so the week is evaluated as a whole.
+
+### AI coaching grounded in your workspace
+
+Open **AI Coach** from the sidebar or press `Ctrl+K`. The coach can:
+
+- prioritize today's work and reschedule overdue tasks
+- break a goal into concrete tasks
+- audit tracked time, completion, and spending
+- review habit consistency and propose a smaller reset
+
+Replies stream as clean Markdown. Proposed changes appear as explicit action cards — **New task**, **Reschedule**, **Complete**, **New goal**, **Money**, **Theme**, or **Non-negotiable** — and are only applied when you click **Apply**. The coach cannot delete records or run arbitrary database operations.
+
+![The New Me — AI Coach with workspace context](docs/screenshots/ai-coach.png)
+
+### Voice in and out
+
+- **Text to speech:** Microsoft Edge neural voices by default, plus browser speech, OpenAI, Gemini, and OpenAI-compatible providers.
+- **Speech to text:** browser recognition or OpenAI/OpenAI-compatible transcription.
+- Auto-speak replies, auto-send after voice input, and a visible Voice Mode state.
+- Edge playback is chunked by sentence so the first words start quickly while the next chunk synthesizes.
+
+### Local-first data and backups
+
+- SQLite database with WAL mode and versioned migrations
+- Automatic weekend snapshots, optional AES-256-GCM encryption, and safe restore
+- AI credentials stored in a separate encrypted file, never inside database backups
+- Full JSON export available from Settings
+
+## Screenshots
+
+| Goals | Routines |
+| --- | --- |
+| [![Goals](docs/screenshots/goals.png)](docs/screenshots/goals.png) | [![Routines](docs/screenshots/routines.png)](docs/screenshots/routines.png) |
+
+The remaining screenshots live in [`docs/screenshots/`](docs/screenshots). All screenshots use seeded demo data.
+
+## Tech stack
+
+| Layer | Choice |
+| --- | --- |
+| Desktop shell | Tauri 2 (Rust) |
+| UI | React 19, TypeScript, Vite, TanStack Router and Query |
+| Data | SQLite via `rusqlite`, WAL mode, versioned migrations |
+| AI | Vercel AI SDK with Anthropic, OpenAI, Google Gemini, and OpenAI-compatible transports |
+| Speech | Microsoft Edge neural TTS, browser speech APIs, OpenAI/Gemini-compatible TTS and STT |
+| Styling | Custom design system and responsive CSS |
+
+## Getting started
+
+### Prerequisites
+
+- [Bun](https://bun.sh) 1.2+
+- [Rust](https://www.rust-lang.org/tools/install) (stable)
+- The [Tauri 2 prerequisites](https://v2.tauri.app/start/prerequisites/) for your platform
+  - Windows: WebView2 and the Microsoft C++ build tools
+  - macOS: Xcode command-line tools
+  - Linux: WebKitGTK and the usual Tauri system packages
+
+### Run the desktop app
 
 ```bash
 bun install
 bun run tauri dev
 ```
 
-Frontend-only browser preview (uses a local browser fallback store when outside Tauri): `bun run dev`.
+### Run the browser preview
 
-## Package
+```bash
+bun run dev
+```
+
+The browser preview uses a local fallback store with demo data so you can explore the interface without the desktop shell. Native backups, encrypted AI credentials, and Edge neural speech require the Tauri app.
+
+### Package
 
 ```bash
 bun run tauri build
 ```
 
-Installers land in `src-tauri/target/release/bundle/` (Windows: `msi/` and `nsis/`).
+Installers are written to `src-tauri/target/release/bundle/` (Windows: `msi/` and `nsis/`).
 
-Checks: `bun run typecheck`, `bun run build`, `cd src-tauri && cargo test`.
+### Checks
 
-## Multi-provider AI
-
-Open **AI Coach** (`Ctrl+K`) or **Settings → AI providers** and click **Add provider** to pick from **45 providers** with official SVG logos (sourced from OpenCode's `models.dev` logo set, bundled locally):
-
-- **Major** — Anthropic, OpenAI, Google Gemini, xAI (Grok), DeepSeek, MiniMax, Mistral AI, Perplexity, Cohere, Moonshot (Kimi), Alibaba (Qwen), Zhipu AI (GLM), Xiaomi (MiMo), StepFun, Inception
-- **Cloud & Routers** — OpenRouter, OpenCode Zen, Vercel AI Gateway, Azure OpenAI, Cloudflare Workers AI, GitHub Models, Together AI, Fireworks AI, DeepInfra, Nebius AI Studio, Novita AI, SiliconFlow, Baseten, NVIDIA NIM, Hugging Face, Venice AI, Poe, Scaleway, FriendliAI, AIHubMix, 302.AI, ZenMux, ModelScope, Abacus AI
-- **Fast Inference** — Groq, Cerebras, SambaNova
-- **Local & Custom** — Ollama, LM Studio, or any custom OpenAI-compatible `/v1` server (no API key required for local endpoints)
-
-No providers are pre-added and **no models are hardcoded**. Models appear under a provider only after you verify its API key or base URL against its live `/models` endpoint (with `/api/tags` fallback for Ollama). Once verified, pick any available model from the searchable combobox and switch providers or models mid-conversation.
-
-AI keys are stored encrypted at rest with AES-256-GCM in `%APPDATA%\com.myplanner.app\MyPlanner\ai-config.enc` with a separate `ai-config.key` — outside `my-planner.db`, so database backups never include credentials.
-
-One TypeScript engine (`src/lib/aiEngine.ts`) streams replies with the AI SDK for both the desktop WebView and the browser preview. Replies can propose planner changes as a fenced `planner-actions` block, surfaced as one-click cards (tasks, goals, reschedules, money entries, themes, and new non-negotiables). Token usage and latency are logged locally, with a 7-day chart, per-model breakdown and a monthly token budget.
-
-## Voice AI
-
-**Settings → Voice** (or the Voice popover in AI Coach) configures speech in and out:
-
-- **Text to speech** — Browser Native (`speechSynthesis`), OpenAI (`/audio/speech`), Google Gemini TTS, or OpenAI-compatible; pick a voice from system voices, OpenAI voices (`alloy, ash, coral, echo, nova, onyx, sage, shimmer`), Gemini voices (`Kore, Puck, Charon, Fenrir, Aoede`), or type a custom one; adjust speech speed and test instantly.
-- **Speech to text** — Browser Native recognition or OpenAI/OpenAI-compatible transcription (`gpt-4o-mini-transcribe`, `whisper-1`, `whisper-large-v3-turbo`, custom). Base URL and API key overrides are optional; otherwise the matching provider key is used.
-- Toggles for auto-speak replies and auto-send after voice input, a mic button with interim transcript, and a Voice Mode banner (Listening / Thinking / Speaking) with a stop button. Every assistant message has Listen/Stop next to Copy and Retry.
-
-## Daily non-negotiables & routines heatmap
-
-**Today** leads with a Daily Non-Negotiables card: `X / Y`, a streak badge, progress bar, quick add, and one-click check-ins.
-
-**Routines** (`/routines`) adds:
-
-- A 52-week GitHub-style heatmap (Mon–Sun rows, month labels, 5 intensity levels, legend) and a monthly calendar with prev/next navigation.
-- “All non-negotiables” percentage intensity or a single habit’s binary history with its own streak.
-- Accurate per-day denominators (habits created on or before that day; archived habits still count on days they were checked).
-- Click any past or current cell for a day inspector to view or retroactively toggle check-ins, and to record or attach voice notes for that day.
-- A manager for adding/editing (title, time of day, colour), reordering, archiving (history preserved) and permanently deleting habits, with per-habit streak and 30-day consistency.
-
-**Reports → Routine consistency** summarizes the selected week or month: overall completion, perfect days, per-routine bars, and a link to the full heatmap.
-
-## Where data lives
-
-- Database: `%APPDATA%\com.myplanner.app\MyPlanner\my-planner.db` (Tauri app-data dir; WAL mode, `PRAGMA user_version = 5`).
-- Backups: the folder you pick in Settings / First run. Automatic snapshots run at most once per weekend (Saturday or Sunday, only if nothing was backed up that weekend yet) and on the first change of that weekend; "Back up now" always runs. Managed snapshots are `my-planner-YYYYMMDD-HHMMSS.db` (or `.enc` when encrypted with AES-256-GCM + Argon2id). The last `N` (default 30) managed snapshots are kept; `pre-restore-*.db` safety copies and unrelated files are never pruned.
-- AI & voice config: `ai-config.enc` + `ai-config.key` beside the database, never inside backups.
-
-## Structure
-
+```bash
+bun run typecheck
+bun run build
+cd src-tauri && cargo test
 ```
+
+## Configure AI
+
+1. Open **Settings → AI providers**.
+2. Add a provider and paste its API key — or point a custom OpenAI-compatible provider at a local server.
+3. Verify the connection. Models are discovered from the provider's live `/models` endpoint, not hardcoded.
+4. Pick a model and start a conversation.
+
+Supported providers include Anthropic, OpenAI, Google Gemini, xAI, DeepSeek, Mistral, Cohere, OpenRouter, Groq, Cerebras, Together AI, Fireworks, Ollama, LM Studio, and many more. No provider is pre-added and no key is bundled.
+
+API keys are encrypted with AES-256-GCM in `ai-config.enc`, with a separate `ai-config.key`, beside the database rather than inside it. Database backups therefore never contain credentials.
+
+## Where your data lives
+
+| Data | Location |
+| --- | --- |
+| Planner database | `%APPDATA%\com.myplanner.app\MyPlanner\my-planner.db` on Windows; the equivalent app-data directory on macOS/Linux |
+| AI and voice config | `ai-config.enc` + `ai-config.key` beside the database |
+| Backups | The folder chosen in Settings or First Run |
+| Managed snapshots | `my-planner-YYYYMMDD-HHMMSS.db` or `.enc` |
+
+Automatic backups run at most once per weekend. The last `N` snapshots (default 30) are kept; `pre-restore-*.db` safety copies and unrelated files are never pruned.
+
+## Project structure
+
+```text
 src/
-  App.tsx                  router, AI drawer provider, Sunday weekly review
-  components/ui.tsx        shell, TopBar popovers, timer bar, TaskRow, QuickTask, modals
-  components/AiWidgets.tsx provider manager, voice settings, usage card, quick setup
-  pages/planning.tsx       Today (incl. non-negotiables), Goals, Tomorrow/Week/Month/Year, Themes
-  pages/routines.tsx       Routines heatmap, monthly calendar, manager, day inspector
-  pages/money.tsx          Money ledger + Reports (incl. routine consistency)
-  pages/ai.tsx             AI Coach page & Ctrl+K drawer: streaming, voice, provider switching
-  pages/setup.tsx          Settings (AI providers, Voice, Usage, General, Currency, Data, Review) & First run
-  lib/api.ts               typed Tauri invoke wrappers + shared AI/voice types + date helpers
-  lib/aiEngine.ts          AI SDK providers, model discovery, streaming chat, connection tests
-  lib/aiParser.ts          structured reply/action parsing and repetition cleanup
-  lib/voiceEngine.ts       TTS (browser/OpenAI/Gemini) and STT (browser/OpenAI-compatible)
-  lib/hooks.ts             TanStack Query hooks, optimistic updates, routines, AI config
-  lib/browserFallback.ts   browser-preview store with full parity for every command
+  App.tsx                  routes, AI drawer provider, weekly review
+  components/
+    ui.tsx                 shell, top bar, task rows, modals, shared primitives
+    AiFloatingIsland.tsx   floating AI composer
+    AiWidgets.tsx          provider manager, voice settings, usage
+  pages/
+    planning.tsx           Today, Goals, Tomorrow/Week/Month/Year, Themes
+    routines.tsx           heatmap, calendar, habit manager, day inspector
+    money.tsx              ledger and reports
+    ai.tsx                 AI Coach page, Markdown rendering, action cards
+    setup.tsx              first run and settings
+  lib/
+    api.ts                 typed Tauri commands and shared types
+    aiEngine.ts            provider transports, model discovery, streaming
+    aiParser.ts            reply/action parsing
+    voiceEngine.ts         TTS/STT routing and chunked playback
+    hooks.ts               TanStack Query hooks and optimistic updates
+    browserFallback.ts     browser-preview store with command parity
 src-tauri/src/
-  db.rs                    v1→v4 lossless migrations, FK cascades, CRUD, planner context, routine toggles
-  backup.rs                WAL-safe snapshots, managed pruning, encryption, safe restore
-  ai_store.rs              encrypted AI config, planner context, turns/usage, action execution
+  db.rs                    schema migrations, CRUD, planner context
+  backup.rs                WAL-safe snapshots, encryption, restore
+  ai_store.rs              encrypted AI config, turns, usage, action execution
+  edge_tts.rs              Microsoft Edge neural speech
 ```
+
+## Design principles
+
+- **Consistency over intensity.** Small actions, repeated, beat heroic weeks.
+- **Show the real picture.** Tracked time and spending are part of the plan, not a separate ritual.
+- **Action, not just insight.** AI suggestions become editable planner objects, never silent changes.
+- **Local-first.** Your data is yours, on your machine, in a format you can export.
+
+---
+
+Built for the version of you that is still becoming.
