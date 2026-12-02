@@ -30,15 +30,15 @@ function localDayOfIso(iso: string) {
 
 export function defaultAiConfig(): AiConfig {
   return {
-    schemaVersion: 2,
+    schemaVersion: 3,
     activeProviderId: "",
     monthlyTokenBudget: DEFAULT_MONTHLY_BUDGET,
     providers: [],
     voice: {
-      ttsProvider: "browser",
+      ttsProvider: "edge",
       ttsProviderId: "",
       ttsModel: "",
-      ttsVoice: "",
+      ttsVoice: "en-US-AriaNeural",
       ttsBaseUrl: "",
       ttsApiKey: "",
       ttsRate: 1.0,
@@ -51,6 +51,30 @@ export function defaultAiConfig(): AiConfig {
       autoSendVoice: true,
     },
   };
+}
+
+function voiceForConfig(
+  voice: AiConfig["voice"] | undefined,
+  isV3: boolean,
+): AiConfig["voice"] {
+  const next = { ...defaultAiConfig().voice, ...(voice ?? {}) };
+  const isOldDefault =
+    (next.ttsProvider === "browser" ||
+      next.ttsProvider === "edge" ||
+      !next.ttsProvider) &&
+    !String(next.ttsVoice ?? "").trim();
+  if (!isV3 && isOldDefault) {
+    return {
+      ...next,
+      ttsProvider: "edge",
+      ttsProviderId: "",
+      ttsModel: "",
+      ttsVoice: "en-US-AriaNeural",
+      ttsBaseUrl: "",
+      ttsApiKey: "",
+    };
+  }
+  return next;
 }
 
 function defaultStore(): Store {
@@ -245,6 +269,7 @@ function load(): Store {
       const base = defaultStore();
       const cfg = (parsed.aiConfig ?? {}) as Partial<AiConfig>;
       const isV2 = (cfg.schemaVersion ?? 1) >= 2;
+      const isV3 = (cfg.schemaVersion ?? 1) >= 3;
       const migratedProviders = isV2
         ? (cfg.providers ?? [])
         : (cfg.providers ?? [])
@@ -267,13 +292,13 @@ function load(): Store {
         aiConfig: {
           ...defaultAiConfig(),
           ...cfg,
-          schemaVersion: 2,
+          schemaVersion: 3,
           providers: migratedProviders,
           activeProviderId: activeExists ? (cfg.activeProviderId ?? "") : (migratedProviders[0]?.id ?? ""),
-          voice: { ...defaultAiConfig().voice, ...(cfg.voice ?? {}) },
+          voice: voiceForConfig(cfg.voice, isV3),
         },
       };
-      if (!isV2) save(s);
+      if (!isV3) save(s);
       if (!s.tables.ai_usage_logs) s.tables.ai_usage_logs = [];
       if (!s.tables.routines) s.tables.routines = base.tables.routines;
       if (!s.tables.routine_logs) s.tables.routine_logs = base.tables.routine_logs;

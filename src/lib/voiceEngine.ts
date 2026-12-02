@@ -1,11 +1,16 @@
-import type { AiProviderConfig, AiVoiceConfig, VoiceSttProvider, VoiceTtsProvider } from "./api";
+import type { AiProviderConfig, AiVoiceConfig, EdgeVoiceInfo, VoiceSttProvider, VoiceTtsProvider } from "./api";
+import { isTauriRuntime, listEdgeVoices, synthesizeEdgeSpeech } from "./api";
 import { findCatalogEntry } from "./providerCatalog";
 
 const OPENAI_BASE_URL = "https://api.openai.com/v1";
 const GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta";
 
+/** Hermes Agent's default Edge neural voice. */
+export const EDGE_DEFAULT_VOICE = "en-US-AriaNeural";
+
 export type VoiceAudioAdapter =
   | "browser"
+  | "edge"
   | "google"
   | "minimax"
   | "xai"
@@ -43,9 +48,151 @@ export function prepareTextForSpeech(markdown: string): string {
   return text.replace(/\s+/g, " ").trim();
 }
 
+/**
+ * Splits speech into sentence-sized chunks so the first audio can start while
+ * the rest is still being synthesized, instead of waiting for the whole reply.
+ */
+export function splitSpeechText(text: string, maxChars = 170): string[] {
+  const clean = text.replace(/\s+/g, " ").trim();
+  if (!clean) return [];
+  const limit = Math.max(60, maxChars);
+  if (clean.length <= limit) return [clean];
+
+  const sentences = clean.match(/[^.!?…]+[.!?…]+(?:["'”’)\]]+)?\s*|[^.!?…]+$/g) ?? [clean];
+  const chunks: string[] = [];
+  const push = (value: string) => {
+    const trimmed = value.trim();
+    if (trimmed) chunks.push(trimmed);
+  };
+  const pushLong = (sentence: string) => {
+    let rest = sentence.trim();
+    while (rest.length > limit) {
+      const slice = rest.slice(0, limit);
+      const boundary = Math.max(
+        slice.lastIndexOf(", "),
+        slice.lastIndexOf("; "),
+        slice.lastIndexOf(" "),
+      );
+      const at = boundary > limit * 0.6 ? boundary + 1 : limit;
+      push(rest.slice(0, at));
+      rest = rest.slice(at).trim();
+    }
+    push(rest);
+  };
+
+  let current = "";
+  for (const raw of sentences) {
+    const sentence = raw.trim();
+    if (!sentence) continue;
+    if (sentence.length > limit) {
+      push(current);
+      current = "";
+      pushLong(sentence);
+      continue;
+    }
+    if (current && current.length + 1 + sentence.length > limit) {
+      push(current);
+      current = sentence;
+    } else {
+      current = current ? `${current} ${sentence}` : sentence;
+    }
+  }
+  push(current);
+  return chunks;
+}
+
+const EDGE_FALLBACK_VOICES: { value: string; label: string }[] = [
+  { value: EDGE_DEFAULT_VOICE, label: "Aria — English (United States) · Edge default" },
+  { value: "en-US-GuyNeural", label: "Guy — English (United States)" },
+  { value: "en-US-JennyNeural", label: "Jenny — English (United States)" },
+  { value: "en-GB-SoniaNeural", label: "Sonia — English (United Kingdom)" },
+  { value: "en-AU-NatashaNeural", label: "Natasha — English (Australia)" },
+  { value: "de-DE-KatjaNeural", label: "Katja — German (Germany)" },
+  { value: "fr-FR-DeniseNeural", label: "Denise — French (France)" },
+  { value: "es-ES-ElviraNeural", label: "Elvira — Spanish (Spain)" },
+  { value: "pt-BR-FranciscaNeural", label: "Francisca — Portuguese (Brazil)" },
+  { value: "zh-CN-XiaoxiaoNeural", label: "Xiaoxiao — Chinese (Mandarin)" },
+  { value: "ja-JP-NanamiNeural", label: "Nanami — Japanese (Japan)" },
+  { value: "hi-IN-SwaraNeural", label: "Swara — Hindi (India)" },
+];
+
+/** Normalizes the Edge voice catalog for pickers, with Aria first. */
+export function edgeVoiceOptions(
+  voices: EdgeVoiceInfo[] = [],
+): { value: string; label: string }[] {
+  if (!voices.length) return EDGE_FALLBACK_VOICES;
+  const options = voices
+    .filter((v) => Boolean(v.shortName))
+    .map((v) => ({
+      value: v.shortName,
+      label: v.friendlyName || `${v.shortName} (${v.locale})`,
+    }))
+    .sort((a, b) => a.label.localeCompare(b.label));
+  const seen = new Set<string>();
+  const out: { value: string; label: string }[] = [];
+  for (const option of [EDGE_FALLBACK_VOICES[0], ...options]) {
+    if (!seen.has(option.value)) {
+      seen.add(option.value);
+      out.push(option);
+    }
+  }
+  return out;
+}
+
+let edgeVoicesPromise: Promise<{ value: string; label: string }[]> | null = null;
+
+/** Loads the live Edge neural voice catalog once, with a small offline fallback. */
+export function fetchEdgeVoices(): Promise<{ value: string; label: string }[]> {
+  if (!edgeVoicesPromise) {
+    edgeVoicesPromise = (async () => {
+      if (!isTauriRuntime()) return edgeVoiceOptions();
+      try {
+        return edgeVoiceOptions(await listEdgeVoices());
+      } catch {
+        return edgeVoiceOptions();
+      }
+    })();
+  }
+  return edgeVoicesPromise;
+}
+
 export function listBrowserVoices(): SpeechSynthesisVoice[] {
   if (typeof window === "undefined" || !("speechSynthesis" in window)) return [];
   return window.speechSynthesis.getVoices();
+}
+
+/**
+ * Resolves the built-in Microsoft Edge / Windows voice to use when no explicit
+ * voice is configured. Edge Online (Natural) voices win when the WebView
+ * exposes them (the Edge browser); WebView2 only exposes the installed
+ * Microsoft voices (David, Zira, Mark), which are the stock Windows defaults.
+ */
+export function pickBrowserVoice(
+  voices: SpeechSynthesisVoice[] = listBrowserVoices(),
+  preferred = "",
+): SpeechSynthesisVoice | undefined {
+  if (!voices.length) return undefined;
+  const wanted = preferred.trim();
+  if (wanted) {
+    const explicit = voices.find((v) => v.voiceURI === wanted || v.name === wanted);
+    if (explicit) return explicit;
+  }
+  const locale = ((typeof navigator !== "undefined" && navigator.language) || "en-US").toLowerCase();
+  const base = locale.split("-")[0];
+  const online = (v: SpeechSynthesisVoice) => /Online \(Natural\)/i.test(v.name);
+  const microsoft = (v: SpeechSynthesisVoice) => online(v) || /^Microsoft /i.test(v.name);
+  const sameLang = (v: SpeechSynthesisVoice) => v.lang.toLowerCase() === locale;
+  const sameBase = (v: SpeechSynthesisVoice) => v.lang.toLowerCase().split("-")[0] === base;
+  return (
+    voices.find((v) => online(v) && sameLang(v)) ??
+    voices.find(online) ??
+    voices.find((v) => microsoft(v) && sameLang(v) && v.default) ??
+    voices.find((v) => microsoft(v) && sameLang(v)) ??
+    voices.find((v) => microsoft(v) && sameBase(v)) ??
+    voices.find(microsoft) ??
+    voices.find((v) => v.default) ??
+    voices[0]
+  );
 }
 
 /** Subscribes to async voice loading; returns an unsubscribe function. */
@@ -100,7 +247,22 @@ export function resolveVoiceTarget(
       adapter: "browser",
       providerKind: "browser",
       linkedProvider: null,
-      label: "Browser Native (System)",
+      label: "Windows voices (built-in)",
+      baseUrl: "",
+      apiKey: "",
+      inheritedKey: false,
+      inheritedBaseUrl: false,
+      supportsModelDiscovery: false,
+      requiresModel: false,
+    };
+  }
+
+  if (providerKind === "edge") {
+    return {
+      adapter: "edge",
+      providerKind: "edge",
+      linkedProvider: null,
+      label: "Microsoft Edge Neural",
       baseUrl: "",
       apiKey: "",
       inheritedKey: false,
@@ -329,6 +491,9 @@ export function speakText(
   let finished = false;
   const controller = new AbortController();
   const target = resolveVoiceTarget(voiceConfig, providers, "tts");
+  // The browser preview has no Rust backend, so Edge falls back to WebView speech.
+  const useBrowser =
+    target.adapter === "browser" || (target.adapter === "edge" && !isTauriRuntime());
 
   const finish = () => {
     if (finished) return;
@@ -341,7 +506,7 @@ export function speakText(
   const stop = () => {
     stopped = true;
     controller.abort();
-    if (target.adapter === "browser" && typeof window !== "undefined" && "speechSynthesis" in window) {
+    if (useBrowser && typeof window !== "undefined" && "speechSynthesis" in window) {
       window.speechSynthesis.cancel();
     }
     if (audio) {
@@ -357,7 +522,7 @@ export function speakText(
     return { stop };
   }
 
-  if (target.adapter === "browser") {
+  if (useBrowser) {
     if (typeof window === "undefined" || !("speechSynthesis" in window)) {
       callbacks.onError?.("Speech playback is not supported in this WebView.");
       queueMicrotask(finish);
@@ -366,11 +531,13 @@ export function speakText(
     window.speechSynthesis.cancel();
     const utterance = new SpeechSynthesisUtterance(spoken);
     utterance.rate = Math.min(2, Math.max(0.5, voiceConfig.ttsRate || 1));
-    const voices = listBrowserVoices();
-    const chosen = voiceConfig.ttsVoice
-      ? voices.find((v) => v.voiceURI === voiceConfig.ttsVoice || v.name === voiceConfig.ttsVoice)
-      : undefined;
-    if (chosen) utterance.voice = chosen;
+    const chosen = pickBrowserVoice(listBrowserVoices(), voiceConfig.ttsVoice);
+    if (chosen) {
+      utterance.voice = chosen;
+      utterance.lang = chosen.lang;
+    } else if (typeof navigator !== "undefined" && navigator.language) {
+      utterance.lang = navigator.language;
+    }
     utterance.onstart = () => callbacks.onStart?.();
     utterance.onend = finish;
     utterance.onerror = (event) => {
@@ -389,6 +556,80 @@ export function speakText(
     const model = voiceConfig.ttsModel.trim();
     const speed = Math.min(2, Math.max(0.5, voiceConfig.ttsRate || 1));
 
+    if (target.adapter === "edge") {
+      if (!isTauriRuntime()) {
+        throw new Error("Microsoft Edge neural voices are available in the desktop app.");
+      }
+      const voice = voiceConfig.ttsVoice.trim() || EDGE_DEFAULT_VOICE;
+      const rate = Math.round((speed - 1) * 100);
+      const synth = async (chunk: string): Promise<{ blob: Blob | null; error?: unknown }> => {
+        try {
+          const bytes = await synthesizeEdgeSpeech(chunk, voice, rate);
+          return { blob: new Blob([bytes], { type: "audio/mpeg" }) };
+        } catch (error) {
+          return { blob: null, error };
+        }
+      };
+      const chunks = splitSpeechText(spoken);
+      let next = synth(chunks[0]);
+
+      for (let i = 0; i < chunks.length; i++) {
+        const result = await next;
+        if (stopped) {
+          finish();
+          return;
+        }
+        if (result.error) throw result.error;
+        if (!result.blob) throw new Error("Microsoft Edge returned no audio.");
+        const blob = result.blob;
+
+        // Start the next sentence while this one is playing, so long replies
+        // don't wait for the whole clip before the first sound.
+        next = i + 1 < chunks.length ? synth(chunks[i + 1]) : Promise.resolve({ blob: null });
+
+        await new Promise<void>((resolve, reject) => {
+          const url = URL.createObjectURL(blob);
+          objectUrl = url;
+          const el = new Audio(url);
+          audio = el;
+          const cleanup = () => {
+            URL.revokeObjectURL(url);
+            if (objectUrl === url) objectUrl = null;
+            if (audio === el) audio = null;
+          };
+          el.onended = () => {
+            cleanup();
+            resolve();
+          };
+          el.onpause = () => {
+            if (stopped) {
+              cleanup();
+              resolve();
+            }
+          };
+          el.onerror = () => {
+            cleanup();
+            reject(new Error("Could not play the generated audio."));
+          };
+          void el.play().catch((err) => {
+            if (stopped) {
+              cleanup();
+              resolve();
+            } else {
+              cleanup();
+              reject(err);
+            }
+          });
+        });
+
+        if (stopped) {
+          finish();
+          return;
+        }
+      }
+      finish();
+      return;
+    }
     if (target.adapter === "google") {
       if (!target.apiKey) {
         throw new Error("Add a Google Gemini API key in AI Providers or Voice credentials override.");
@@ -661,7 +902,11 @@ export function startListening(
     recognition.onerror = (event: unknown) => {
       const error = (event as { error?: string }).error ?? "unknown";
       if (!cancelled && error !== "aborted" && error !== "no-speech") {
-        callbacks.onError?.(`Microphone error: ${error}`);
+        const message =
+          error === "not-allowed" || error === "service-not-allowed"
+            ? "Microphone access is blocked. Allow the microphone in Windows Settings → Privacy & security → Microphone, then try again."
+            : `Microphone error: ${error}`;
+        callbacks.onError?.(message);
       }
     };
     recognition.onend = () => {

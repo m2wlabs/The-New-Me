@@ -1,6 +1,7 @@
 mod backup;
 mod db;
 mod ai_store;
+mod edge_tts;
 
 use std::path::PathBuf;
 use tauri::Manager;
@@ -19,6 +20,14 @@ fn spawn_scheduler(path: PathBuf) {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let app = tauri::Builder::default()
+        // wry only auto-allows clipboard reads on WebView2, so voice input needs
+        // an explicit microphone grant or SpeechRecognition/getUserMedia fail.
+        .on_permission_request(|_, kind| match kind {
+            tauri::webview::PermissionKind::Microphone => {
+                tauri::webview::PermissionResponse::Allow
+            }
+            _ => tauri::webview::PermissionResponse::Default,
+        })
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
         .setup(|app| {
@@ -65,6 +74,8 @@ pub fn run() {
             ai_store::log_ai_usage_event,
             ai_store::ai_usage_summary,
             ai_store::ai_apply_action,
+            edge_tts::edge_tts_voices,
+            edge_tts::edge_tts_speak,
         ])
         .build(tauri::generate_context!())
         .expect("error while building My Planner");

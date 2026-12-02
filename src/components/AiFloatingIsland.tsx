@@ -4,9 +4,14 @@ import { useQueryClient } from "@tanstack/react-query";
 import * as api from "../lib/api";
 import type { AiSuggestedAction } from "../lib/api";
 import { isProviderReady, streamPlannerChat } from "../lib/aiEngine";
-import { readAiSession } from "../lib/aiSession";
+import { onAiSessionChange, readAiSession } from "../lib/aiSession";
 import { parseStructuredOutput } from "../lib/aiParser";
-import { startListening, type ListenHandle } from "../lib/voiceEngine";
+import {
+  speakText,
+  startListening,
+  type ListenHandle,
+  type SpeakHandle,
+} from "../lib/voiceEngine";
 import {
   useAiConfig,
   useAiDrawer,
@@ -16,6 +21,7 @@ import {
   useTasks,
 } from "../lib/hooks";
 import { AddProviderModal } from "./AiWidgets";
+import { MarkdownRich } from "../pages/ai";
 import ScrollArea from "./ScrollArea";
 import { Icon } from "./ui";
 
@@ -32,6 +38,7 @@ const SCREEN_LABEL: Record<string, string> = {
   "/goals": "Goals",
   "/money": "Money",
   "/reports": "Reports",
+  "/ai": "AI Coach",
   "/settings": "Settings",
 };
 
@@ -57,13 +64,16 @@ export function AiFloatingIsland() {
   const [interim, setInterim] = useState("");
   const [appliedKeys, setAppliedKeys] = useState<Record<string, boolean>>({});
   const [showThread, setShowThread] = useState(false);
-  const [expandedHeight, setExpandedHeight] = useState(228);
+  const [expandedHeight, setExpandedHeight] = useState(158);
   const [settled, setSettled] = useState(false);
   const [composerNode, setComposerNode] = useState<HTMLDivElement | null>(null);
+  const [sessionId, setSessionId] = useState<string>(() => readAiSession());
 
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const listenRef = useRef<ListenHandle | null>(null);
+  const speakRef = useRef<SpeakHandle | null>(null);
+  const autoOpenedAiPage = useRef(false);
 
   const providers = config?.providers ?? [];
   const enabledProviders = providers.filter((p) => isProviderReady(p));
@@ -78,7 +88,6 @@ export function AiFloatingIsland() {
     [tasks, today],
   );
 
-  const sessionId = readAiSession();
   const sessionMsgs = useMemo(
     () => messages.filter((m) => String(m.session_id || "default") === sessionId),
     [messages, sessionId],
@@ -89,6 +98,7 @@ export function AiFloatingIsland() {
     }
     return null;
   }, [sessionMsgs]);
+  const conversationStarted = sessionMsgs.length > 0 || sending || Boolean(pendingPrompt);
 
   // The card unmounts on /ai and /first-run, so the observer has to follow the node
   // instead of being attached once to the ref's first value.
@@ -96,7 +106,7 @@ export function AiFloatingIsland() {
     if (!composerNode) return;
     const measure = () => {
       const next = Math.min(
-        Math.max(Math.ceil(composerNode.offsetHeight) + 2, 180),
+        Math.ceil(composerNode.offsetHeight) + 2,
         Math.floor(window.innerHeight * 0.72),
       );
       setExpandedHeight(next);
@@ -111,7 +121,9 @@ export function AiFloatingIsland() {
       ro.disconnect();
       window.removeEventListener("resize", measure);
     };
-  }, [composerNode]);
+    // Content changes (chips hiding, thread opening) can shrink the card; re-measure
+    // so the island never keeps the taller stale height as blank space above it.
+  }, [composerNode, conversationStarted, showThread, pathname, error]);
 
   useEffect(() => {
     if (!open) {
@@ -134,9 +146,35 @@ export function AiFloatingIsland() {
   useEffect(() => {
     return () => {
       listenRef.current?.cancel();
+      speakRef.current?.stop();
       abortRef.current?.abort();
     };
   }, []);
+
+  // The AI Coach page owns session switching; keep this composer on the same chat.
+  useEffect(() => {
+    return onAiSessionChange((id) => {
+      setSessionId(id);
+      setInput("");
+      setError("");
+      setShowThread(false);
+    });
+  }, []);
+
+  // On the AI Coach page the floating composer is the only composer: open it
+  // there, and collapse it again when the page is left.
+  useEffect(() => {
+    if (pathname === "/ai") {
+      if (autoOpenedAiPage.current) return;
+      autoOpenedAiPage.current = true;
+      openAi();
+      return;
+    }
+    if (autoOpenedAiPage.current) {
+      autoOpenedAiPage.current = false;
+      closeAi();
+    }
+  }, [pathname, openAi, closeAi]);
 
   const sendMessage = async (textOverride?: string, ctxOverride?: string) => {
     const promptText = (textOverride ?? input).trim();
@@ -161,7 +199,7 @@ export function AiFloatingIsland() {
     }));
 
     try {
-      await streamPlannerChat({
+      const result = await streamPlannerChat({
         prompt: promptText,
         sessionId,
         provider: activeProvider,
@@ -174,6 +212,13 @@ export function AiFloatingIsland() {
         qc.invalidateQueries({ queryKey: ["ai_messages"] }),
         qc.invalidateQueries({ queryKey: ["ai_usage"] }),
       ]);
+      if (
+        voice &&
+        (voice.autoSpeakReplies || localStorage.getItem("my-planner-voice-mode") === "1")
+      ) {
+        speakRef.current?.stop();
+        speakRef.current = speakText(result.reply, voice, providers);
+      }
     } catch (e) {
       const msg = String(e).replace(/^Error:\s*/, "");
       if (msg !== "Generation stopped.") setError(msg);
@@ -272,7 +317,7 @@ export function AiFloatingIsland() {
     saveConfig.mutate({ ...config, activeProviderId: next.id });
   };
 
-  if (pathname === "/ai" || pathname === "/first-run") return null;
+  if (pathname === "/first-run") return null;
 
   const screenLabel = SCREEN_LABEL[pathname] ?? "Today";
 
@@ -329,18 +374,20 @@ export function AiFloatingIsland() {
                 <span className="ai-comp-ctx num">
                   {screenLabel} · {todayOpenCount} {todayOpenCount === 1 ? "task" : "tasks"}
                 </span>
-                <button
-                  type="button"
-                  className="ai-comp-icon-btn"
-                  aria-label="Open full AI Coach"
-                  title="Open full AI Coach"
-                  onClick={() => {
-                    closeAi();
-                    navigate({ to: "/ai" });
-                  }}
-                >
-                  <Icon name="external" size={11} />
-                </button>
+                {pathname !== "/ai" && (
+                  <button
+                    type="button"
+                    className="ai-comp-icon-btn"
+                    aria-label="Open full AI Coach"
+                    title="Open full AI Coach"
+                    onClick={() => {
+                      closeAi();
+                      navigate({ to: "/ai" });
+                    }}
+                  >
+                    <Icon name="external" size={11} />
+                  </button>
+                )}
                 <button
                   type="button"
                   className="ai-comp-icon-btn"
@@ -353,18 +400,22 @@ export function AiFloatingIsland() {
               </div>
             </div>
 
-            {showThread && (pendingPrompt || visibleStream || parsedLast || error) && (
+            {showThread &&
+              pathname !== "/ai" &&
+              (pendingPrompt || visibleStream || parsedLast || error) && (
               <ScrollArea className="ai-comp-thread">
                 <div className="ai-comp-thread-inner">
                   {pendingPrompt && <div className="ai-comp-user">{pendingPrompt}</div>}
                   {sending && (
                     <div className="ai-comp-reply">
-                      {visibleStream || "Thinking…"}
+                      {visibleStream ? <MarkdownRich text={visibleStream} /> : "Thinking…"}
                     </div>
                   )}
                   {!sending && parsedLast && (
                     <>
-                      <div className="ai-comp-reply">{parsedLast.reply}</div>
+                      <div className="ai-comp-reply">
+                        <MarkdownRich text={parsedLast.reply} />
+                      </div>
                       {parsedLast.actions.length > 0 && (
                         <div className="ai-comp-actions">
                           {parsedLast.actions.map((act, idx) => {
@@ -394,20 +445,28 @@ export function AiFloatingIsland() {
               </ScrollArea>
             )}
 
-            <div className="ai-comp-chips">
-              {SUGGESTIONS.map((s) => (
-                <button
-                  key={s.label}
-                  type="button"
-                  className="ai-comp-chip"
-                  disabled={sending}
-                  onClick={() => (connected ? void sendMessage(s.prompt) : setInput(s.prompt))}
-                >
-                  <Icon name={s.icon} size={12} />
-                  <span>{s.label}</span>
-                </button>
-              ))}
-            </div>
+            {pathname === "/ai" && error && (
+              <div className="ai-comp-error" style={{ padding: "10px 16px 0" }}>
+                {error}
+              </div>
+            )}
+
+            {!conversationStarted && (
+              <div className="ai-comp-chips">
+                {SUGGESTIONS.map((s) => (
+                  <button
+                    key={s.label}
+                    type="button"
+                    className="ai-comp-chip"
+                    disabled={sending}
+                    onClick={() => (connected ? void sendMessage(s.prompt) : setInput(s.prompt))}
+                  >
+                    <Icon name={s.icon} size={12} />
+                    <span>{s.label}</span>
+                  </button>
+                ))}
+              </div>
+            )}
 
             <form
               onSubmit={(e) => {

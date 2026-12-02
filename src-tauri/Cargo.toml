@@ -23,6 +23,7 @@ aes-gcm = "0.10"
 argon2 = "0.5"
 rand = "0.8"
 open = "5"
+msedge-tts = { version = "0.4.1", default-features = false, features = ["tokio-runtime"] }
 
 [features]
 default = ["custom-protocol"]

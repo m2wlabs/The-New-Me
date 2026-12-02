@@ -926,34 +926,6 @@ a { color: inherit; }
 .combobox-check { color: var(--accent); flex: 0 0 auto; }
 .combobox-empty { padding: 14px 12px; font-size: 12px; color: var(--text-muted); text-align: center; }
 
-/* Dark inline AI composer select & combobox triggers */
-.ai-inline-composer .combobox-trigger,
-.ai-comp-model.combobox-trigger {
-  height: 26px;
-  padding: 0 9px 0 10px;
-  border-radius: 999px;
-  border: 1px solid #36332e;
-  background: #252320;
-  color: #d8d5cd;
-  font-size: 11px;
-  font-weight: 500;
-  gap: 6px;
-}
-.ai-inline-composer .combobox-trigger:hover,
-.ai-comp-model.combobox-trigger:hover {
-  border-color: #4a463f;
-  background: #2d2a26;
-}
-.ai-inline-composer .combobox-trigger.is-open,
-.ai-comp-model.combobox-trigger.is-open {
-  border-color: var(--accent);
-  background: #2d2a26;
-}
-.ai-inline-composer .combobox-caret,
-.ai-comp-model .combobox-caret {
-  color: #9e9a92;
-}
-
 /* Popover */
 .popover-wrap { position: relative; display: inline-flex; }
 .popover-trigger-slot { display: inline-flex; }
@@ -2071,7 +2043,7 @@ a { color: inherit; }
 }
 .ai-island.is-expanded {
   width: min(560px, calc(100vw - 32px));
-  height: var(--ai-expanded-h, 228px);
+  height: var(--ai-expanded-h, 158px);
   border-radius: 18px;
   transition:
     width 220ms cubic-bezier(0.22, 1, 0.36, 1) 0ms,
@@ -2223,8 +2195,11 @@ a { color: inherit; }
   font-size: 12.5px;
   line-height: 1.5;
   color: #dddad3;
-  white-space: pre-wrap;
 }
+.ai-comp-reply .ai-p,
+.ai-comp-reply .ai-list { font-size: 12.5px; line-height: 1.5; }
+.ai-comp-reply .ai-p { margin-bottom: 6px; }
+.ai-comp-reply .ai-h { font-size: 12.5px; margin: 6px 0 4px; }
 .ai-comp-actions { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }
 .ai-comp-action-row {
   display: flex;
@@ -2361,6 +2336,8 @@ a { color: inherit; }
 }
 /* The conversation bar lives in the page gutter, not inside the content column. */
 .ai-thread-scroll .cscrollbar--vertical { right: -28px; }
+/* The floating composer overlays the last turn on this page; keep it scrollable. */
+.ai-thread-bottom-space { flex: 0 0 auto; height: 268px; }
 
 .ai-history-list { display: flex; flex-direction: column; gap: 3px; }
 .ai-history-item {
@@ -2503,22 +2480,6 @@ a { color: inherit; }
   cursor: pointer;
 }
 .ai-msg-action-btn:hover { color: var(--text-primary); }
-
-.ai-composer-dock {
-  margin-top: auto;
-  padding-top: 12px;
-  display: flex;
-  justify-content: center;
-}
-.ai-inline-composer {
-  width: 100%;
-  border-radius: 18px;
-  background: var(--text-primary);
-  border: 1px solid #2f2d29;
-  color: #f5f3ef;
-  box-shadow: none;
-  overflow: hidden;
-}
 
 .ai-empty-hero {
   padding: 28px 0 16px;

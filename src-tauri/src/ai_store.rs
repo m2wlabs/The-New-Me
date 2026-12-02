@@ -63,15 +63,15 @@ fn decrypt(key: &[u8; 32], data: &[u8]) -> Result<Vec<u8>, String> {
 /// Users pick which providers they want to connect and models populate only after live API verification.
 pub fn default_config() -> Value {
     json!({
-        "schemaVersion": 2,
+        "schemaVersion": 3,
         "activeProviderId": "",
         "monthlyTokenBudget": 1_000_000,
         "providers": [],
         "voice": {
-            "ttsProvider": "browser",
+            "ttsProvider": "edge",
             "ttsProviderId": "",
             "ttsModel": "",
-            "ttsVoice": "",
+            "ttsVoice": "en-US-AriaNeural",
             "ttsBaseUrl": "",
             "ttsApiKey": "",
             "ttsRate": 1.0,
@@ -138,7 +138,45 @@ fn migrate_config_v2(mut cfg: Value) -> (Value, bool) {
     (cfg, true)
 }
 
+/// Migrates the old "browser + system default" voice config to Microsoft Edge's
+/// online neural TTS (Aria), matching Hermes Agent's default. Explicit local
+/// voice choices and third-party TTS providers are left untouched.
+fn migrate_config_v3(mut cfg: Value) -> (Value, bool) {
+    let ver = cfg.get("schemaVersion").and_then(Value::as_i64).unwrap_or(1);
+    if ver >= 3 {
+        return (cfg, false);
+    }
+    if let Some(obj) = cfg.as_object_mut() {
+        obj.insert("schemaVersion".into(), json!(3));
+        if let Some(voice) = obj.get_mut("voice").and_then(Value::as_object_mut) {
+            let provider = voice
+                .get("ttsProvider")
+                .and_then(Value::as_str)
+                .unwrap_or("");
+            let name = voice
+                .get("ttsVoice")
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .trim();
+            let is_old_default = (provider.is_empty()
+                || provider == "browser"
+                || provider == "edge")
+                && name.is_empty();
+            if is_old_default {
+                voice.insert("ttsProvider".into(), json!("edge"));
+                voice.insert("ttsProviderId".into(), json!(""));
+                voice.insert("ttsModel".into(), json!(""));
+                voice.insert("ttsVoice".into(), json!("en-US-AriaNeural"));
+                voice.insert("ttsBaseUrl".into(), json!(""));
+                voice.insert("ttsApiKey".into(), json!(""));
+            }
+        }
+    }
+    (cfg, true)
+}
+
 fn read_config(db_path: &Path) -> Result<Value, String> {
+
     let (cfg_path, key_path) = config_paths(db_path);
     if !cfg_path.exists() {
         let cfg = default_config();
@@ -150,8 +188,9 @@ fn read_config(db_path: &Path) -> Result<Value, String> {
     let plain = decrypt(&key, &data)?;
     let parsed: Value =
         serde_json::from_slice(&plain).map_err(|e| format!("AI config is invalid JSON: {e}"))?;
-    let (migrated, changed) = migrate_config_v2(parsed);
-    if changed {
+    let (migrated, v2_changed) = migrate_config_v2(parsed);
+    let (migrated, v3_changed) = migrate_config_v3(migrated);
+    if v2_changed || v3_changed {
         let _ = write_config(db_path, &migrated);
     }
     Ok(migrated)
@@ -557,6 +596,36 @@ mod tests {
     use super::*;
 
     #[test]
+    fn schema_v2_browser_default_migrates_to_edge_aria() {
+        let cfg = json!({
+            "schemaVersion": 2,
+            "providers": [],
+            "voice": { "ttsProvider": "browser", "ttsVoice": "", "ttsRate": 1.0 }
+        });
+        let (next, changed) = migrate_config_v3(cfg);
+        assert!(changed);
+        assert_eq!(next["schemaVersion"], 3);
+        assert_eq!(next["voice"]["ttsProvider"], "edge");
+        assert_eq!(next["voice"]["ttsVoice"], "en-US-AriaNeural");
+    }
+
+    #[test]
+    fn migration_keeps_explicit_local_voice() {
+        let cfg = json!({
+            "schemaVersion": 2,
+            "providers": [],
+            "voice": { "ttsProvider": "browser", "ttsVoice": "Microsoft Zira - English (United States)" }
+        });
+        let (next, changed) = migrate_config_v3(cfg);
+        assert!(changed);
+        assert_eq!(next["voice"]["ttsProvider"], "browser");
+        assert_eq!(
+            next["voice"]["ttsVoice"],
+            "Microsoft Zira - English (United States)"
+        );
+    }
+
+    #[test]
     fn config_roundtrips_through_aes_gcm() {
         let dir = std::env::temp_dir().join(format!("my_planner_ai_store_{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
@@ -564,10 +633,11 @@ mod tests {
         let db_path = dir.join("my-planner.db");
 
         let cfg = read_config(&db_path).unwrap();
-        assert_eq!(cfg["schemaVersion"], 2);
+        assert_eq!(cfg["schemaVersion"], 3);
         assert_eq!(cfg["providers"].as_array().unwrap().len(), 0);
         assert_eq!(cfg["activeProviderId"], "");
-        assert_eq!(cfg["voice"]["ttsProvider"], "browser");
+        assert_eq!(cfg["voice"]["ttsProvider"], "edge");
+        assert_eq!(cfg["voice"]["ttsVoice"], "en-US-AriaNeural");
         assert_eq!(cfg["voice"]["ttsRate"], 1.0);
 
         let (cfg_path, _) = config_paths(&db_path);

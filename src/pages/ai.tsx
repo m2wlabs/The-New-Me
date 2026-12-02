@@ -5,18 +5,19 @@ import * as api from "../lib/api";
 import type { AiProviderConfig, AiSuggestedAction, AiVoiceConfig } from "../lib/api";
 import { newAiSessionId, readAiSession, writeAiSession } from "../lib/aiSession";
 import { parseStructuredOutput } from "../lib/aiParser";
-import { isProviderReady, streamPlannerChat } from "../lib/aiEngine";
+import { isProviderReady } from "../lib/aiEngine";
 import {
+  edgeVoiceOptions,
+  fetchEdgeVoices,
   listBrowserVoices,
   onBrowserVoicesChanged,
   resolveVoiceTarget,
   speakText,
-  startListening,
-  type ListenHandle,
   type SpeakHandle,
 } from "../lib/voiceEngine";
 import {
   useAiConfig,
+  useAiDrawer,
   useAiMessages,
   useAiUsage,
   useApplyAiAction,
@@ -35,7 +36,6 @@ import {
 } from "../components/AiWidgets";
 import ScrollArea from "../components/ScrollArea";
 import {
-  Alert,
   Button,
   ComboboxField,
   Icon,
@@ -148,7 +148,7 @@ function CodeBlock({ lang, code }: { lang: string; code: string }) {
   );
 }
 
-function MarkdownRich({ text }: { text: string }) {
+export function MarkdownRich({ text }: { text: string }) {
   const lines = text.split(/\r?\n/);
   const blocks: React.ReactNode[] = [];
   let ulItems: string[] = [];
@@ -295,6 +295,7 @@ function VoiceQuickSwitch({
   onSave: (patch: Partial<AiVoiceConfig>) => void;
 }) {
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>(() => listBrowserVoices());
+  const [edgeVoices, setEdgeVoices] = useState(() => edgeVoiceOptions());
   const [ttsVoiceDraft, setTtsVoiceDraft] = useState(voice.ttsVoice);
 
   useEffect(() => {
@@ -302,9 +303,26 @@ function VoiceQuickSwitch({
     return onBrowserVoicesChanged(setVoices);
   }, []);
 
+  useEffect(() => {
+    let alive = true;
+    void fetchEdgeVoices().then((next) => {
+      if (alive) setEdgeVoices(next);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
   useEffect(() => setTtsVoiceDraft(voice.ttsVoice), [voice.ttsVoice]);
 
-  const providerOptions = useMemo(() => buildVoiceProviderOptions(providers), [providers]);
+  const ttsProviderOptions = useMemo(
+    () => buildVoiceProviderOptions(providers, "tts"),
+    [providers],
+  );
+  const sttProviderOptions = useMemo(
+    () => buildVoiceProviderOptions(providers, "stt"),
+    [providers],
+  );
   const ttsTarget = useMemo(
     () => resolveVoiceTarget(voice, providers, "tts", activeProviderId),
     [voice, providers, activeProviderId],
@@ -313,9 +331,14 @@ function VoiceQuickSwitch({
   const sttSelection = selectedVoiceOptionValue(voice, providers, "stt", activeProviderId);
 
   const ttsVoiceOptions =
-    ttsTarget.adapter === "browser"
-      ? [{ value: "", label: "System default" }, ...voices.map((v) => ({ value: v.name, label: v.name }))]
-      : ttsTarget.adapter === "google"
+    ttsTarget.adapter === "edge"
+      ? edgeVoices
+      : ttsTarget.adapter === "browser"
+        ? [
+            { value: "", label: "System default" },
+            ...voices.map((v) => ({ value: v.name, label: v.name })),
+          ]
+        : ttsTarget.adapter === "google"
         ? ["Kore", "Puck", "Charon", "Fenrir", "Aoede"].map((v) => ({ value: v, label: v }))
         : ttsTarget.adapter === "xai"
           ? ["eve", "ara", "rex", "sal", "leo"].map((v) => ({ value: v, label: v }))
@@ -334,12 +357,20 @@ function VoiceQuickSwitch({
           value={ttsSelection}
           onChange={(selection) => onSave(voicePatchForSelection(selection, providers, "tts"))}
           ariaLabel="TTS provider"
-          options={providerOptions}
+          options={ttsProviderOptions}
         />
       </label>
       <label className="field">
         <span className="field-label">Voice</span>
-        {ttsVoiceOptions ? (
+        {ttsTarget.adapter === "edge" ? (
+          <ComboboxField
+            value={voice.ttsVoice}
+            onChange={(ttsVoice) => onSave({ ttsVoice })}
+            ariaLabel="TTS voice"
+            options={edgeVoices}
+            placeholder="Search Edge neural voices…"
+          />
+        ) : ttsVoiceOptions ? (
           <SelectField
             value={voice.ttsVoice}
             onChange={(ttsVoice) => onSave({ ttsVoice })}
@@ -363,7 +394,7 @@ function VoiceQuickSwitch({
           value={sttSelection}
           onChange={(selection) => onSave(voicePatchForSelection(selection, providers, "stt"))}
           ariaLabel="STT provider"
-          options={providerOptions}
+          options={sttProviderOptions}
         />
       </label>
     </div>
@@ -382,27 +413,16 @@ export function AiPage() {
   const qc = useQueryClient();
   const { toast } = useToast();
   const navigate = useNavigate();
+  const { openAi } = useAiDrawer();
 
-  const [input, setInput] = useState("");
-  const [sending, setSending] = useState(false);
-  const [pendingUserPrompt, setPendingUserPrompt] = useState<string | null>(null);
-  const [streamText, setStreamText] = useState("");
-  const [error, setError] = useState("");
-  const [lastFailedPrompt, setLastFailedPrompt] = useState<string | null>(null);
   const [setupOpen, setSetupOpen] = useState(false);
   const [voicePopoverOpen, setVoicePopoverOpen] = useState(false);
   const [appliedKeys, setAppliedKeys] = useState<Record<string, boolean>>({});
   const [copiedMsgId, setCopiedMsgId] = useState<string | null>(null);
   const [speakingKey, setSpeakingKey] = useState<string | null>(null);
   const [voiceMode, setVoiceMode] = useState(() => localStorage.getItem("my-planner-voice-mode") === "1");
-  const [listening, setListening] = useState(false);
-  const [transcribing, setTranscribing] = useState(false);
-  const [interim, setInterim] = useState("");
   const [sessionId, setSessionId] = useState<string>(() => readAiSession());
 
-  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
-  const abortRef = useRef<AbortController | null>(null);
-  const listenRef = useRef<ListenHandle | null>(null);
   const speakRef = useRef<SpeakHandle | null>(null);
 
   const providers = config?.providers ?? [];
@@ -418,9 +438,7 @@ export function AiPage() {
 
   useEffect(() => {
     return () => {
-      listenRef.current?.cancel();
       speakRef.current?.stop();
-      abortRef.current?.abort();
     };
   }, []);
 
@@ -480,148 +498,28 @@ export function AiPage() {
     });
   };
 
-  const sendMessage = async (textOverride?: string) => {
-    const promptText = (textOverride ?? input).trim();
-    if (!promptText || sending) return;
-    if (!activeProvider) {
-      setSetupOpen(true);
-      return;
-    }
-    stopSpeaking();
-    setSending(true);
-    setError("");
-    setLastFailedPrompt(null);
-    setPendingUserPrompt(promptText);
-    setStreamText("");
-    setInterim("");
-    if (!textOverride) setInput("");
-
-    const controller = new AbortController();
-    abortRef.current = controller;
-    const history = sessionMsgs.slice(-12).map((m) => ({
-      role: String(m.role) === "user" ? ("user" as const) : ("assistant" as const),
-      content: String(m.content ?? ""),
-    }));
-
-    try {
-      const result = await streamPlannerChat({
-        prompt: promptText,
-        sessionId,
-        provider: activeProvider,
-        history,
-        signal: controller.signal,
-        onDelta: (text) => setStreamText((prev) => prev + text),
-      });
-      await Promise.all([
-        qc.invalidateQueries({ queryKey: ["ai_messages"] }),
-        qc.invalidateQueries({ queryKey: ["ai_usage"] }),
-      ]);
-      if (voice && (voice.autoSpeakReplies || voiceMode)) {
-        speak(`live-${Date.now()}`, result.reply);
-      }
-    } catch (e) {
-      await qc.invalidateQueries({ queryKey: ["ai_usage"] });
-      const msg = String(e).replace(/^Error:\s*/, "");
-      if (msg !== "Generation stopped.") {
-        setError(msg);
-        setLastFailedPrompt(promptText);
-      }
-    } finally {
-      abortRef.current = null;
-      setSending(false);
-      setPendingUserPrompt(null);
-      setStreamText("");
-    }
-  };
-
   const patchVoice = (patch: Partial<AiVoiceConfig>) => {
     if (!config) return;
     saveConfig.mutate({ ...config, voice: { ...config.voice, ...patch } });
   };
 
-  const setProvider = (id: string) => {
-    if (!config) return;
-    saveConfig.mutate({ ...config, activeProviderId: id });
-  };
-
-  const setModel = (model: string) => {
-    if (!config || !activeProvider) return;
-    saveConfig.mutate({
-      ...config,
-      providers: config.providers.map((p) => (p.id === activeProvider.id ? { ...p, model } : p)),
-    });
-  };
-
-  const startVoiceInput = async () => {
-    if (!voice) return;
-    if (listening) {
-      setListening(false);
-      setTranscribing(true);
-      try {
-        const text = await listenRef.current?.stop();
-        listenRef.current = null;
-        setTranscribing(false);
-        if (text?.trim()) {
-          setInput(text.trim());
-          if (voice.autoSendVoice) void sendMessage(text.trim());
-        }
-      } catch (e) {
-        setTranscribing(false);
-        setError(String((e as Error)?.message ?? e));
-      }
-      return;
-    }
-    stopSpeaking();
-    setInterim("");
-    listenRef.current = startListening(voice, providers, {
-      onStart: () => setListening(true),
-      onInterim: setInterim,
-      onAutoEnd: (text) => {
-        listenRef.current = null;
-        setListening(false);
-        setInterim("");
-        if (text.trim()) {
-          setInput(text.trim());
-          if (voice.autoSendVoice) void sendMessage(text.trim());
-        }
-      },
-      onError: (message) => {
-        listenRef.current = null;
-        setListening(false);
-        setInterim("");
-        setError(message);
-      },
-    });
-  };
-
   const resetChatView = () => {
     stopSpeaking();
     setAppliedKeys({});
-    setError("");
-    setLastFailedPrompt(null);
-    setPendingUserPrompt(null);
-    setStreamText("");
-    setInterim("");
     setCopiedMsgId(null);
   };
 
   const startNewChat = () => {
-    if (!sending && sessionMsgs.length === 0) {
-      textareaRef.current?.focus();
-      return;
-    }
-    if (sending) abortRef.current?.abort();
+    if (sessionMsgs.length === 0) return;
     const id = newAiSessionId();
     writeAiSession(id);
     setSessionId(id);
     resetChatView();
-    textareaRef.current?.focus();
     toast({ type: "success", title: "Started a new conversation" });
   };
 
   const openSession = (id: string) => {
     if (id === sessionId) return;
-    if (sending) abortRef.current?.abort();
     writeAiSession(id);
     setSessionId(id);
     resetChatView();
@@ -629,7 +527,6 @@ export function AiPage() {
 
   const deleteSession = async (id: string) => {
     const deletingActive = id === sessionId;
-    if (deletingActive && sending) abortRef.current?.abort();
     await api.clearAiMessages(id);
     await qc.invalidateQueries({ queryKey: ["ai_messages"] });
     if (deletingActive) {
@@ -668,13 +565,6 @@ export function AiPage() {
       }
     }
   };
-
-  const visibleStreamText = useMemo(() => {
-    if (!streamText) return "";
-    const fenceIdx = streamText.indexOf("```planner-actions");
-    const rawVisible = fenceIdx !== -1 ? streamText.slice(0, fenceIdx) : streamText;
-    return parseStructuredOutput(rawVisible).reply;
-  }, [streamText]);
 
   const budgetTotal = usage?.monthly_token_budget ?? 1_000_000;
   const monthTok = usage?.month.total_tokens ?? 0;
@@ -864,7 +754,7 @@ export function AiPage() {
         </header>
 
         <ScrollArea className="ai-thread-scroll">
-        {sessionMsgs.length === 0 && !pendingUserPrompt ? (
+        {sessionMsgs.length === 0 ? (
           <div className="ai-empty-hero">
             <h2>{greetingByTime()}. What should we focus on?</h2>
             <p>
@@ -877,8 +767,11 @@ export function AiPage() {
                   key={s.title}
                   type="button"
                   className="ai-starter-card"
-                  disabled={sending}
-                  onClick={() => (connected ? void sendMessage(s.prompt) : setInput(s.prompt))}
+                  onClick={() =>
+                    connected
+                      ? openAi({ prompt: s.prompt, autoSend: true })
+                      : setSetupOpen(true)
+                  }
                 >
                   <div className="ai-starter-head">
                     <span className="ai-starter-ic">
@@ -909,7 +802,7 @@ export function AiPage() {
                 }
               }
               const remainingCount = actions.filter((_, aIdx) => !appliedKeys[`${m.id}-${aIdx}`]).length;
-              const isLastAssistant = !isUser && idx === sessionMsgs.length - 1 && !sending;
+              const isLastAssistant = !isUser && idx === sessionMsgs.length - 1;
               const prevUserText =
                 isLastAssistant && idx > 0 && sessionMsgs[idx - 1]?.role === "user"
                   ? String(sessionMsgs[idx - 1].content ?? "")
@@ -1024,7 +917,7 @@ export function AiPage() {
                           <button
                             type="button"
                             className="ai-msg-action-btn"
-                            onClick={() => void sendMessage(prevUserText)}
+                            onClick={() => openAi({ prompt: prevUserText, autoSend: true })}
                           >
                             <Icon name="refresh" size={12} />
                             <span>Retry</span>
@@ -1040,148 +933,11 @@ export function AiPage() {
               );
             })}
 
-            {pendingUserPrompt && (
-              <>
-                <div className="ai-turn ai-turn--user">
-                  <div className="ai-user-bubble">{pendingUserPrompt}</div>
-                </div>
-                <div className="ai-turn">
-                  <div className="ai-assistant-avatar" aria-hidden="true">
-                    <Icon name="sparkles" size={14} weight="fill" />
-                  </div>
-                  <div className="ai-assistant-body">
-                    {visibleStreamText ? (
-                      <MarkdownRich text={visibleStreamText} />
-                    ) : (
-                      <span className="field-hint">Thinking with {activeProvider?.model}…</span>
-                    )}
-                  </div>
-                </div>
-              </>
-            )}
           </div>
         )}
 
-        {error && (
-          <Alert
-            type="error"
-            title="Could not get a reply"
-            description={error}
-            actions={
-              lastFailedPrompt ? (
-                <Button size="sm" variant="secondary" onClick={() => void sendMessage(lastFailedPrompt)}>
-                  <Icon name="refresh" size={12} /> Retry
-                </Button>
-              ) : undefined
-            }
-          />
-        )}
+        <div className="ai-thread-bottom-space" aria-hidden="true" />
         </ScrollArea>
-
-        <div className="ai-composer-dock">
-          <form
-            className="ai-inline-composer"
-            onSubmit={(e) => {
-              e.preventDefault();
-              void sendMessage();
-            }}
-          >
-            <div className="ai-comp-head">
-              <div className="ai-comp-head-left">
-                <Icon name="sparkles" size={14} weight="fill" className="ai-island-sparkle" />
-                <span className="ai-comp-title">TNM AI</span>
-                {enabledProviders.length > 0 && (
-                  <SelectField
-                    ariaLabel="Provider"
-                    className="ai-comp-model"
-                    value={activeProvider?.id ?? ""}
-                    onChange={setProvider}
-                    options={enabledProviders.map((p) => ({
-                      value: p.id,
-                      label: p.name,
-                    }))}
-                  />
-                )}
-              </div>
-              {activeProvider && (
-                <div style={{ width: 200 }}>
-                  <ComboboxField
-                    value={activeProvider.model}
-                    onChange={setModel}
-                    ariaLabel="Model"
-                    options={[...new Set([...(activeProvider.discoveredModels ?? []), activeProvider.model])]
-                      .filter(Boolean)
-                      .map((m) => ({ value: m, label: m }))}
-                  />
-                </div>
-              )}
-            </div>
-
-            <div className="ai-comp-input-wrap">
-              {(listening || interim) && (
-                <div className="ai-comp-interim">
-                  <span className="recording-dot" />
-                  <span>{interim || "Listening…"}</span>
-                </div>
-              )}
-              <textarea
-                ref={textareaRef}
-                rows={2}
-                className="ai-comp-textarea"
-                value={input}
-                onChange={(e) => setInput(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && !e.shiftKey) {
-                    e.preventDefault();
-                    void sendMessage();
-                  }
-                }}
-                placeholder={
-                  connected
-                    ? `Ask ${activeProvider?.name} to plan your day, break down a goal, or check your habits…`
-                    : "Connect an AI provider above to start coaching…"
-                }
-                disabled={sending}
-              />
-            </div>
-
-            <div className="ai-comp-foot">
-              <div className="ai-comp-foot-left">
-                <button
-                  type="button"
-                  className={`ai-comp-voice-btn${listening ? " is-listening" : ""}`}
-                  onClick={() => void startVoiceInput()}
-                  disabled={transcribing}
-                >
-                  <Icon name={listening ? "micOff" : "mic"} size={12} />
-                  <span>{listening ? "Stop" : transcribing ? "Transcribing…" : "Voice"}</span>
-                </button>
-              </div>
-              <div className="ai-comp-foot-right">
-                <span className="ai-comp-hint">Shift+Enter for new line</span>
-                {sending ? (
-                  <button
-                    type="button"
-                    className="ai-comp-send is-stop"
-                    aria-label="Stop"
-                    onClick={() => abortRef.current?.abort()}
-                  >
-                    <Icon name="square" size={11} weight="fill" />
-                  </button>
-                ) : (
-                  <button
-                    type="submit"
-                    className="ai-comp-send"
-                    aria-label="Send"
-                    disabled={!input.trim() || !connected}
-                  >
-                    <Icon name="arrowUp" size={13} weight="bold" />
-                  </button>
-                )}
-              </div>
-            </div>
-          </form>
-        </div>
 
         <AddProviderModal
           open={setupOpen}

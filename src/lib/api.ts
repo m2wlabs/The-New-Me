@@ -37,7 +37,7 @@ export interface AiProviderConfig {
   enabled: boolean;
 }
 
-export type VoiceTtsProvider = "browser" | "openai" | "google" | "openai-compatible";
+export type VoiceTtsProvider = "browser" | "edge" | "openai" | "google" | "openai-compatible";
 export type VoiceSttProvider = "browser" | "openai" | "google" | "openai-compatible";
 
 export interface AiVoiceConfig {
@@ -58,6 +58,21 @@ export interface AiVoiceConfig {
   autoSpeakReplies: boolean;
   autoSendVoice: boolean;
 }
+
+export interface EdgeVoiceInfo {
+  shortName: string;
+  name: string;
+  locale: string;
+  gender: string;
+  friendlyName: string;
+}
+
+/** Microsoft Edge online neural voices (Edge Read Aloud), the same catalog Hermes Agent uses. */
+export const listEdgeVoices = () => invoke<EdgeVoiceInfo[]>("edge_tts_voices");
+
+/** Synthesizes MP3 audio with an Edge neural voice. `rate` is a percent offset (-50..100). */
+export const synthesizeEdgeSpeech = (text: string, voice: string, rate: number) =>
+  invoke<ArrayBuffer>("edge_tts_speak", { text, voice, rate });
 
 export interface AiConfig {
   schemaVersion?: number;

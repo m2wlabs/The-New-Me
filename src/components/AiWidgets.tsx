@@ -20,8 +20,12 @@ import {
   type ProviderCategory,
 } from "../lib/providerCatalog";
 import {
+  EDGE_DEFAULT_VOICE,
+  edgeVoiceOptions,
+  fetchEdgeVoices,
   listBrowserVoices,
   onBrowserVoicesChanged,
+  pickBrowserVoice,
   resolveVoiceTarget,
   speakText,
   startListening,
@@ -72,6 +76,8 @@ const QUICK_ADD_IDS = [
 
 export function defaultVoiceForAdapter(adapter: VoiceAudioAdapter): string {
   switch (adapter) {
+    case "edge":
+      return EDGE_DEFAULT_VOICE;
     case "google":
       return "Kore";
     case "xai":
@@ -87,12 +93,16 @@ export function defaultVoiceForAdapter(adapter: VoiceAudioAdapter): string {
 
 export function buildVoiceProviderOptions(
   providers: AiProviderConfig[],
+  mode: "tts" | "stt" = "tts",
 ): { value: string; label: string }[] {
   const connected = providers.filter((p) => p.kind !== "anthropic");
   const hasOpenAi = connected.some((p) => p.kind === "openai");
   const hasGoogle = connected.some((p) => p.kind === "google");
   const options: { value: string; label: string }[] = [
-    { value: "browser", label: "Browser Native (System)" },
+    ...(mode === "tts"
+      ? [{ value: "edge", label: "Microsoft Edge Neural" }]
+      : []),
+    { value: "browser", label: "Windows voices (built-in)" },
     ...connected.map((p) => ({
       value: `provider:${p.id}`,
       label: `${p.name} (connected)`,
@@ -111,6 +121,7 @@ export function selectedVoiceOptionValue(
   activeProviderId?: string,
 ): string {
   const target = resolveVoiceTarget(voice, providers, mode, activeProviderId);
+  if (target.adapter === "edge") return "edge";
   if (target.adapter === "browser") return "browser";
   if (target.linkedProvider) return `provider:${target.linkedProvider.id}`;
   return `custom:${target.providerKind}`;
@@ -121,6 +132,17 @@ export function voicePatchForSelection(
   providers: AiProviderConfig[],
   mode: "tts" | "stt",
 ): Partial<AiVoiceConfig> {
+  if (selection === "edge" && mode === "tts") {
+    return {
+      ttsProvider: "edge",
+      ttsProviderId: "",
+      ttsModel: "",
+      ttsVoice: EDGE_DEFAULT_VOICE,
+      ttsBaseUrl: "",
+      ttsApiKey: "",
+    };
+  }
+
   if (selection === "browser") {
     return mode === "tts"
       ? {
@@ -551,7 +573,7 @@ export function AddProviderModal({
     try {
       await save.mutateAsync({
         ...config,
-        schemaVersion: 2,
+        schemaVersion: 3,
         activeProviderId: id,
         providers: [...config.providers, nextProvider],
       });
@@ -792,7 +814,7 @@ export function AiProvidersCard() {
 
   if (!config) return null;
 
-  const update = (next: AiConfig) => save.mutate({ ...next, schemaVersion: 2 });
+  const update = (next: AiConfig) => save.mutate({ ...next, schemaVersion: 3 });
 
   const patchProvider = (id: string, patch: Partial<AiProviderConfig>) =>
     update({
@@ -1107,6 +1129,7 @@ function VoiceSettingsCardInner({ config }: { config: AiConfig }) {
   const dirtyRef = useRef(false);
 
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>(() => listBrowserVoices());
+  const [edgeVoices, setEdgeVoices] = useState(() => edgeVoiceOptions());
   const [ttsModels, setTtsModels] = useState<string[]>([]);
   const [sttModels, setSttModels] = useState<string[]>([]);
   const [loadingTts, setLoadingTts] = useState(false);
@@ -1134,6 +1157,16 @@ function VoiceSettingsCardInner({ config }: { config: AiConfig }) {
   }, []);
 
   useEffect(() => {
+    let alive = true;
+    void fetchEdgeVoices().then((next) => {
+      if (alive) setEdgeVoices(next);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  useEffect(() => {
     return () => {
       if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
       speakRef.current?.stop();
@@ -1147,7 +1180,7 @@ function VoiceSettingsCardInner({ config }: { config: AiConfig }) {
       saveTimerRef.current = null;
     }
     dirtyRef.current = false;
-    save.mutate({ ...configRef.current, schemaVersion: 2, voice: nextVoice });
+    save.mutate({ ...configRef.current, schemaVersion: 3, voice: nextVoice });
   };
 
   const updateVoice = (patch: Partial<AiVoiceConfig>, immediate = false) => {
@@ -1169,8 +1202,12 @@ function VoiceSettingsCardInner({ config }: { config: AiConfig }) {
     return draftRef.current;
   };
 
-  const providerOptions = useMemo(
-    () => buildVoiceProviderOptions(config.providers),
+  const ttsProviderOptions = useMemo(
+    () => buildVoiceProviderOptions(config.providers, "tts"),
+    [config.providers],
+  );
+  const sttProviderOptions = useMemo(
+    () => buildVoiceProviderOptions(config.providers, "stt"),
     [config.providers],
   );
 
@@ -1198,6 +1235,7 @@ function VoiceSettingsCardInner({ config }: { config: AiConfig }) {
 
   const ttsOverridesVisible =
     ttsTarget.adapter !== "browser" &&
+    ttsTarget.adapter !== "edge" &&
     (!ttsTarget.linkedProvider ||
       showTtsOverrides ||
       Boolean(draft.ttsBaseUrl.trim() || draft.ttsApiKey.trim()));
@@ -1262,18 +1300,26 @@ function VoiceSettingsCardInner({ config }: { config: AiConfig }) {
     }
   };
 
+  const browserDefaultVoice = useMemo(() => pickBrowserVoice(voices), [voices]);
   const browserVoiceOptions = useMemo(
     () => [
-      { value: "", label: "System default" },
+      {
+        value: "",
+        label: browserDefaultVoice
+          ? `System default — ${browserDefaultVoice.name}`
+          : "System default",
+      },
       ...voices.map((v) => ({ value: v.name, label: `${v.name} (${v.lang})` })),
     ],
-    [voices],
+    [voices, browserDefaultVoice],
   );
 
   const presetVoiceOptions =
-    ttsTarget.adapter === "browser"
-      ? browserVoiceOptions
-      : ttsTarget.adapter === "google"
+    ttsTarget.adapter === "edge"
+      ? edgeVoices
+      : ttsTarget.adapter === "browser"
+        ? browserVoiceOptions
+        : ttsTarget.adapter === "google"
         ? GEMINI_VOICES.map((v) => ({ value: v, label: v }))
         : ttsTarget.adapter === "xai"
           ? XAI_VOICES.map((v) => ({ value: v, label: v }))
@@ -1418,11 +1464,11 @@ function VoiceSettingsCardInner({ config }: { config: AiConfig }) {
                 updateVoice(voicePatchForSelection(selection, config.providers, "tts"), true);
               }}
               ariaLabel="TTS provider"
-              options={providerOptions}
+              options={ttsProviderOptions}
             />
           </Field>
 
-          {ttsTarget.adapter !== "browser" && (
+          {ttsTarget.adapter !== "browser" && ttsTarget.adapter !== "edge" && (
             <Field
               label={ttsTarget.requiresModel ? "TTS model ID" : "TTS model ID (optional)"}
               hint={
@@ -1447,7 +1493,9 @@ function VoiceSettingsCardInner({ config }: { config: AiConfig }) {
             </Field>
           )}
 
-          {ttsModels.length > 0 && ttsTarget.adapter !== "browser" && (
+          {ttsModels.length > 0 &&
+            ttsTarget.adapter !== "browser" &&
+            ttsTarget.adapter !== "edge" && (
             <Field label={`Discovered models (${ttsModels.length})`}>
               <ComboboxField
                 value={ttsModels.includes(draft.ttsModel) ? draft.ttsModel : ""}
@@ -1459,8 +1507,25 @@ function VoiceSettingsCardInner({ config }: { config: AiConfig }) {
             </Field>
           )}
 
-          <Field label={ttsTarget.adapter === "elevenlabs" ? "Voice ID" : "Voice"}>
-            {presetVoiceOptions ? (
+          <Field
+            label={ttsTarget.adapter === "elevenlabs" ? "Voice ID" : "Voice"}
+            hint={
+              ttsTarget.adapter === "edge"
+                ? "Microsoft Edge's online neural voices — the same service and default (Aria) as Hermes Agent. Needs internet."
+                : ttsTarget.adapter === "browser"
+                  ? "Uses the Windows speech voices installed on this PC. Pick Microsoft Edge Neural above for the online Natural voices."
+                  : undefined
+            }
+          >
+            {ttsTarget.adapter === "edge" ? (
+              <ComboboxField
+                value={draft.ttsVoice}
+                onChange={(ttsVoice) => updateVoice({ ttsVoice }, true)}
+                ariaLabel="TTS voice"
+                options={edgeVoices}
+                placeholder="Search Edge neural voices…"
+              />
+            ) : presetVoiceOptions ? (
               <SelectField
                 value={draft.ttsVoice}
                 onChange={(ttsVoice) => updateVoice({ ttsVoice }, true)}
@@ -1578,7 +1643,7 @@ function VoiceSettingsCardInner({ config }: { config: AiConfig }) {
                 updateVoice(voicePatchForSelection(selection, config.providers, "stt"), true);
               }}
               ariaLabel="STT provider"
-              options={providerOptions}
+              options={sttProviderOptions}
             />
           </Field>
 
@@ -1611,6 +1676,12 @@ function VoiceSettingsCardInner({ config }: { config: AiConfig }) {
                 ariaLabel="Discovered STT models"
               />
             </Field>
+          )}
+
+          {sttTarget.adapter === "browser" && (
+            <div className="field-hint" style={{ gridColumn: "1 / -1" }}>
+              Uses Microsoft Edge speech recognition on Windows — no API key needed.
+            </div>
           )}
 
           {sttOverridesVisible && (
