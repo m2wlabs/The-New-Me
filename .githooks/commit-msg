@@ -1,0 +1,17 @@
+#!/bin/sh
+set -eu
+
+message_file=${1:-}
+if [ -z "$message_file" ] || [ ! -f "$message_file" ]; then
+  echo "commit-msg: missing commit message file" >&2
+  exit 1
+fi
+
+if grep -Eiq 'co-authored-by|generated[[:space:]]+with' "$message_file"; then
+  echo "Commit rejected: remove Co-Authored-By trailers and 'Generated with' lines." >&2
+  echo "Offending lines:" >&2
+  grep -Ein 'co-authored-by|generated[[:space:]]+with' "$message_file" >&2 || true
+  exit 1
+fi
+
+exit 0
